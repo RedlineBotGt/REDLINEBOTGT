@@ -6,6 +6,7 @@ import {
     handleRrRoleSelect, 
     handleRrContentSubmit, 
     handleRrExistingSelect,
+    handleRrManageAction,
     handleRrRoleAction // ➔ Importado desde reactionmanager
 } from './reactionmanager';
 
@@ -20,6 +21,7 @@ export async function handleReactionRoleInteractions(interaction: any): Promise<
             if (await handleDashRrButton(interaction)) return true;
             if (await handleRrStartCreate(interaction)) return true;
             if (await handleRrManage(interaction)) return true;
+            if (await handleRrManageAction(interaction)) return true;
             if (await handleRrRoleAction(interaction)) return true; // ➔ Captura y gestiona la entrega/retirada de roles
         }
 
