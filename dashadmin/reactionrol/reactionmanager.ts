@@ -344,12 +344,12 @@ export async function handleRrContentSubmit(
         // en menciones reales de Discord.
 
         const escapedRoleName = mentionRole.name.replace(
-            /[.*+?^${}()|[\\]\\]/g,
+            /[.*+?^${}()|[\]\\]/g,
             '\\$&'
         );
 
         const roleMentionPattern = new RegExp(
-            `@${escapedRoleName}(?![\\\\w-])`,
+            `@${escapedRoleName}(?![\\w-])`,
             'gi'
         );
 
