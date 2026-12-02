@@ -341,6 +341,7 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
                 .setTitle(`🚫 [CANCELADA] ${poll.title}`)
                 .setFooter({ text: 'Encuesta cancelada por administración' })
                 .setTimestamp();
+            await message.reactions.removeAll().catch(() => {});
             await message.edit({ embeds: [cancelledEmbed], components: [] }).catch(() => {});
         }
         await interaction.reply({ content: '🚫 Encuesta cancelada. No se publicarán resultados finales y el registro se conserva.', ephemeral: true });
@@ -379,7 +380,14 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
             const reaction = message.reactions.cache.find((r: any) =>
                 r.emoji.toString() === oldOption.emoji || r.emoji.name === oldOption.emoji
             );
-            if (reaction) await reaction.remove().catch(() => {});
+            if (reaction) {
+                const voters = await reaction.users.fetch().catch(() => null);
+                if (voters) {
+                    for (const voterId of voters.keys()) {
+                        await reaction.users.remove(voterId).catch(() => {});
+                    }
+                }
+            }
         }
     }
     for (const option of options) {
