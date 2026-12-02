@@ -395,7 +395,9 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
         new ButtonBuilder().setCustomId(`encuesta_edit:${messageId}`).setLabel('Modificar encuesta').setStyle(ButtonStyle.Primary),
         new ButtonBuilder().setCustomId(`encuesta_cancel:${messageId}`).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger)
     );
-    await message.edit({ embeds: [buildPollEmbed(updatedPoll)], components: [controls] });
+    const updatedEmbed = buildPollEmbed(updatedPoll);
+    if (message.embeds[0]?.image?.url) updatedEmbed.setImage(message.embeds[0].image.url);
+    await message.edit({ embeds: [updatedEmbed], components: [controls] });
     await interaction.reply({ content: '✅ Encuesta modificada. Los votos de las opciones que siguen existiendo se conservan; las opciones eliminadas dejan de contar.', ephemeral: true });
     return true;
 }
