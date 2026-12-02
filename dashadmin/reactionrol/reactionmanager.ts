@@ -487,8 +487,11 @@ export async function handleRrContentSubmit(
                 }
                 message = await previousMessage.edit(editOptions);
             } else {
+                const filesToMove = uploadedImages.length
+                    ? imageAttachments
+                    : await buildModalImageAttachments(Array.from(previousMessage.attachments.values()));
                 message = await targetChannel.send({
-                    content: finalMessageText, components: [actionRow], files: uploadedImages.length ? imageAttachments : [],
+                    content: finalMessageText, components: [actionRow], files: filesToMove,
                     allowedMentions: { roles: [mentionRole.id], parse: [] }
                 });
                 await previousMessage.delete();
