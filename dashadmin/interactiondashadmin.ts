@@ -22,6 +22,11 @@ import { handleClubInteractions } from './club/clubactions'; // ➔ Submódulo d
  */
 export async function handleDashAdminInteractions(interaction: Interaction): Promise<boolean> {
     try {
+        // Reaction Roles primero: sus selectores deben abrir el modal dentro
+        // del límite de respuesta de Discord (3 segundos).
+        const handledReactionRole = await handleReactionRoleInteractions(interaction);
+        if (handledReactionRole) return true;
+
         // 1. Delegar interacciones al submódulo de Reportes
         const handledReporte = await handleReporteInteractions(interaction);
         if (handledReporte) return true;
@@ -41,10 +46,6 @@ export async function handleDashAdminInteractions(interaction: Interaction): Pro
         // 5. Delegar interacciones al submódulo de Formularios
         const handledForm = await handleFormInteractions(interaction);
         if (handledForm) return true;
-
-        // 6. Delegar interacciones al submódulo de Reaction Roles
-        const handledReactionRole = await handleReactionRoleInteractions(interaction);
-        if (handledReactionRole) return true;
 
         // 7. Delegar interacciones al submódulo de Sorteos
         const handledSorteo = await handleSorteoInteractions(interaction);
