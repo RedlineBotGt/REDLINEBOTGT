@@ -5,6 +5,8 @@ import {
     ButtonStyle,
     ChannelSelectMenuBuilder,
     RoleSelectMenuBuilder,
+    FileUploadBuilder,
+    LabelBuilder,
     StringSelectMenuBuilder,
     ChannelType,
     ModalBuilder,
@@ -19,6 +21,7 @@ import {
 } from 'discord.js';
 
 import { getReactionCollection } from './reactionstorage';
+import { buildModalImageAttachments } from '../../handlers/modalImageUpload';
 
 const rrSessions = new Map<string, {
     channelId?: string;
@@ -217,12 +220,23 @@ export async function handleRrRoleSelect(
         .setPlaceholder('Ej: 🎮')
         .setRequired(true);
 
-    modal.addComponents(
-        new ActionRowBuilder<TextInputBuilder>()
-            .addComponents(contentInput),
+    const imageUpload = new FileUploadBuilder()
+        .setCustomId('rr_input_image')
+        .setMinValues(0)
+        .setMaxValues(1)
+        .setRequired(false);
 
-        new ActionRowBuilder<TextInputBuilder>()
-            .addComponents(emojiInput)
+    modal.addLabelComponents(
+        new LabelBuilder()
+            .setLabel('Texto del mensaje')
+            .setTextInputComponent(contentInput),
+        new LabelBuilder()
+            .setLabel('Icono / Emoji para el botón')
+            .setTextInputComponent(emojiInput),
+        new LabelBuilder()
+            .setLabel('Imagen (opcional)')
+            .setDescription('Puedes seleccionar una imagen desde la galería de tu móvil.')
+            .setFileUploadComponent(imageUpload)
     );
 
     await interaction.showModal(modal);
@@ -259,6 +273,10 @@ export async function handleRrContentSubmit(
 
     const emoji = interaction.fields.getTextInputValue(
         'rr_input_emoji'
+    );
+
+    const uploadedImages = Array.from(
+        interaction.fields.getUploadedFiles('rr_input_image')?.values() ?? []
     );
 
     const guild = interaction.guild;
@@ -331,9 +349,12 @@ export async function handleRrContentSubmit(
         // No se añade ninguna mención automática al principio.
         // Solo se permiten menciones del rol seleccionado.
 
+        const imageAttachments = await buildModalImageAttachments(uploadedImages);
+
         const message = await targetChannel.send({
             content: finalMessageText,
             components: [actionRow],
+            files: imageAttachments,
             allowedMentions: {
                 roles: [role.id],
                 parse: []
