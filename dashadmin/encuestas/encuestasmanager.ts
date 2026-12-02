@@ -458,6 +458,30 @@ export async function handleEncuestaReactionAdd(reaction: any, user: any) {
 
 // 6. Worker que evalúa el cierre de encuestas, calcula porcentajes, empates y publica resultados
 export function setupPollSystem(client: Client) {
+    // Añade los controles también a las encuestas que ya estaban activas antes de esta actualización.
+    void (async () => {
+        try {
+            const { activePollsCol } = await getCollections();
+            const activePolls = await activePollsCol.find({ closed: { $ne: true }, cancelled: { $ne: true } }).toArray();
+            for (const poll of activePolls) {
+                try {
+                    const guild = await client.guilds.fetch(poll.guildId).catch(() => null);
+                    const channel = guild ? await guild.channels.fetch(poll.publishChannelId).catch(() => null) as TextChannel : null;
+                    const message = channel?.isTextBased() ? await channel.messages.fetch(poll.messageId).catch(() => null) : null;
+                    if (!message) continue;
+                    const controls = new ActionRowBuilder<ButtonBuilder>().addComponents(
+                        new ButtonBuilder().setCustomId(`encuesta_edit:${poll.messageId}`).setLabel('Modificar encuesta').setStyle(ButtonStyle.Primary),
+                        new ButtonBuilder().setCustomId(`encuesta_cancel:${poll.messageId}`).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger)
+                    );
+                    await message.edit({ components: [controls] }).catch(() => {});
+                } catch (pollError) {
+                    console.error(`No se pudieron añadir controles a la encuesta ${poll.messageId}:`, pollError);
+                }
+            }
+        } catch (error) {
+            console.error('Error preparando controles de encuestas activas:', error);
+        }
+    })();
     setInterval(async () => {
         try {
             const { activePollsCol } = await getCollections();
