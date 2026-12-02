@@ -208,14 +208,12 @@ export async function handleRrRoleSelect(
 
     const contentInput = new TextInputBuilder()
         .setCustomId('rr_input_content')
-        .setLabel('Texto del mensaje')
         .setStyle(TextInputStyle.Paragraph)
         .setPlaceholder('Ej: Si te interesa participar, responde a este mensaje mencionando @Comisario.')
         .setRequired(true);
 
     const emojiInput = new TextInputBuilder()
         .setCustomId('rr_input_emoji')
-        .setLabel('Icono / Emoji para el botón')
         .setStyle(TextInputStyle.Short)
         .setPlaceholder('Ej: 🎮')
         .setRequired(true);
