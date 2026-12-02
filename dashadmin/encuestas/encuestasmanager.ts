@@ -18,6 +18,10 @@ import {
 } from 'discord.js';
 import { getCollections } from './encuestastorage';
 
+// Evita que un mismo envío de modal publique dos encuestas si Discord dispara
+// la misma interacción más de una vez dentro del proceso.
+const handledPollSubmissions = new Set<string>();
+
 // 1. Paso inicial: Menús desplegables para configuración previa
 export async function handleEncuestaStart(interaction: ButtonInteraction): Promise<boolean> {
     if (interaction.customId !== 'dash_btn_encuesta_create') return false;
@@ -140,7 +144,6 @@ export async function handleEncuestaOpenModalButton(interaction: ButtonInteracti
         .setCustomId('encuesta_image')
         .setMinValues(0)
         .setMaxValues(1)
-        .setFileTypes('image')
         .setRequired(false);
 
     modal.addLabelComponents(
@@ -161,45 +164,51 @@ export async function handleEncuestaOpenModalButton(interaction: ButtonInteracti
 export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteraction): Promise<boolean> {
     if (interaction.customId !== 'modal_encuesta_final') return false;
 
-    const title = interaction.fields.getTextInputValue('encuesta_title');
-    const description = interaction.fields.getTextInputValue('encuesta_desc');
-    const optionsRaw = interaction.fields.getTextInputValue('encuesta_options_block');
-    const uploadedImage = interaction.fields.getUploadedFiles('encuesta_image', false)?.first();
+    // Protección idempotente: una misma interacción solo puede publicar una vez.
+    if (handledPollSubmissions.has(interaction.id)) return true;
+    handledPollSubmissions.add(interaction.id);
 
-    const { pendingPollsCol, activePollsCol } = await getCollections();
-    const pollData = await pendingPollsCol.findOne({ userId: interaction.user.id });
-
-    if (!pollData || !pollData.publishChannelId || !pollData.logChannelId || !pollData.avisoChannelId || !pollData.durationDays || !interaction.guild) {
-        await interaction.reply({
-            content: '❌ Faltan datos de configuración. Por favor, vuelve a iniciar la encuesta desde el panel.',
-            ephemeral: true
-        });
-        return true;
-    }
-
-    const lines = optionsRaw.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-
-    if (lines.length < 2) {
-        await interaction.reply({ 
-            content: '❌ Debes introducir al menos 2 opciones (formato: [icono] [espacio] [opción] por cada fila).', 
-            ephemeral: true 
-        });
+    // Confirmar la interacción inmediatamente; la publicación y las reacciones
+    // pueden tardar más de los 3 segundos que Discord concede para responder.
+    try {
+        await interaction.deferReply({ ephemeral: true });
+    } catch (error) {
+        console.error('No se pudo confirmar el envío de la encuesta:', error);
         return true;
     }
 
     try {
-        const publishChannel = await interaction.guild.channels.fetch(pollData.publishChannelId) as TextChannel;
-        if (!publishChannel || !publishChannel.isTextBased()) {
-            await interaction.reply({ content: '❌ El canal de publicación seleccionado no es válido.', ephemeral: true });
+        const title = interaction.fields.getTextInputValue('encuesta_title').trim();
+        const description = interaction.fields.getTextInputValue('encuesta_desc').trim();
+        const optionsRaw = interaction.fields.getTextInputValue('encuesta_options_block');
+        const uploadedImage = interaction.fields.getUploadedFiles('encuesta_image', false)?.first();
+
+        const { pendingPollsCol, activePollsCol } = await getCollections();
+        const pollData = await pendingPollsCol.findOne({ userId: interaction.user.id });
+
+        if (!pollData || !pollData.publishChannelId || !pollData.logChannelId || !pollData.avisoChannelId || !pollData.durationDays || !interaction.guild) {
+            await interaction.editReply({ content: '❌ Faltan datos de configuración. Por favor, vuelve a iniciar la encuesta desde el panel.' });
+            return true;
+        }
+
+        const lines = optionsRaw.split('\\n').map(l => l.trim()).filter(l => l.length > 0);
+        if (lines.length < 2) {
+            await interaction.editReply({ content: '❌ Debes introducir al menos 2 opciones (formato: [icono] [espacio] [opción] por cada fila).' });
             return true;
         }
 
         const parsedOptions = lines.map((optStr: string) => {
-            const match = optStr.match(/^(\p{Extended_Pictographic}|\p{Emoji_Component}|\p{Symbol})+/u);
+            const match = optStr.match(/^(\\p{Extended_Pictographic}|\\p{Emoji_Component}|\\p{Symbol})+/u);
             const emoji = match ? match[0] : '📌';
             const text = optStr.replace(emoji, '').trim();
             return { raw: optStr, emoji, text };
         });
+
+        const uniqueEmojis = new Set(parsedOptions.map(o => o.emoji));
+        if (uniqueEmojis.size !== parsedOptions.length) {
+            await interaction.editReply({ content: '❌ Cada opción debe tener un emoji distinto para que los votos se contabilicen correctamente.' });
+            return true;
+        }
 
         const durationDays = pollData.durationDays;
         const expiresAt = new Date();
@@ -210,26 +219,30 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
             .setColor(0x00AAFF)
             .setTitle(title)
             .setDescription(
-                `${description}\n\n` +
-                `🕒 **Duración:** ${durationDays} ${durationDays === 1 ? 'día' : 'días'} (Expira: <t:${unixTimestamp}:R>)\n\n` +
-                parsedOptions.map((o: any) => `${o.emoji} ${o.text}`).join('\n\n')
+                `${description}\\n\\n` +
+                `🕒 **Duración:** ${durationDays} ${durationDays === 1 ? 'día' : 'días'} (Expira: <t:${unixTimestamp}:R>)\\n\\n` +
+                parsedOptions.map((o: any) => `${o.emoji} ${o.text}`).join('\\n\\n')
             )
-            .setFooter({ text: `Encuesta creada por ${interaction.guild?.name}` })
+            .setFooter({ text: `Encuesta creada por ${interaction.guild.name}` })
             .setTimestamp();
 
         if (uploadedImage?.contentType?.startsWith('image/')) {
             embed.setImage(uploadedImage.url);
         }
 
-        const pollMessage = await publishChannel.send({
-            embeds: [embed]
-        });
+        const publishChannel = await interaction.guild.channels.fetch(pollData.publishChannelId) as TextChannel;
+        if (!publishChannel || !publishChannel.isTextBased() || !('send' in publishChannel)) {
+            await interaction.editReply({ content: '❌ El canal de publicación seleccionado no es válido.' });
+            return true;
+        }
 
-        for (const o of parsedOptions) {
+        const pollMessage = await publishChannel.send({ embeds: [embed] });
+
+        for (const option of parsedOptions) {
             try {
-                await pollMessage.react(o.emoji);
-            } catch (err) {
-                console.error(`No se pudo añadir la reacción ${o.emoji}:`, err);
+                await pollMessage.react(option.emoji);
+            } catch (error) {
+                console.error(`No se pudo añadir la reacción ${option.emoji}:`, error);
             }
         }
 
@@ -245,25 +258,21 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
             publishChannelId: pollData.publishChannelId,
             logChannelId: pollData.logChannelId,
             avisoChannelId: pollData.avisoChannelId,
-            title: title,
-            description: description,
+            title,
+            description,
             options: parsedOptions,
-            durationDays: durationDays,
-            expiresAt: expiresAt,
+            durationDays,
+            expiresAt,
             closed: false,
-            createdAt: new Date()
+            createdAt: new Date(),
+            creationInteractionId: interaction.id
         });
 
         await pendingPollsCol.deleteOne({ userId: interaction.user.id });
-
-        await interaction.reply({
-            content: `✅ ¡Encuesta publicada con éxito! Estará activa durante ${durationDays} días.`,
-            ephemeral: true
-        });
-
+        await interaction.editReply({ content: `✅ ¡Encuesta publicada con éxito! Estará activa durante ${durationDays} días.` });
     } catch (error) {
         console.error('Error al publicar la encuesta:', error);
-        await interaction.reply({ content: '❌ Hubo un error al publicar la encuesta o guardar en la base de datos.', ephemeral: true });
+        await interaction.editReply({ content: '❌ Hubo un error al publicar la encuesta o guardar en la base de datos. Revisa los registros antes de volver a enviarla.' }).catch(() => {});
     }
 
     return true;
