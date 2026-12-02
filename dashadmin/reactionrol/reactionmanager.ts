@@ -81,7 +81,7 @@ export async function handleRrStartCreate(
         .addComponents(channelSelect);
 
     await interaction.update({
-        content: '📋 **Paso 1/3:** Selecciona el canal de texto donde irá publicado el mensaje.',
+        content: '📋 **Paso 1/4:** Selecciona el canal de texto donde irá publicado el mensaje.',
         components: [row]
     });
 
@@ -169,7 +169,7 @@ export async function handleRrChannelSelect(
         .addComponents(roleSelect);
 
     await interaction.update({
-        content: '📋 **Paso 2/3:** Selecciona el rol que se asignará al pulsar el botón.',
+        content: '📋 **Paso 2/4:** Selecciona el rol que se asignará al pulsar el botón.',
         components: [row]
     });
 
@@ -184,20 +184,19 @@ export async function handleRrRoleSelect(
     interaction: RoleSelectMenuInteraction
 ): Promise<boolean> {
 
-    if (!interaction.customId.startsWith('rr_step_role_')) {
+    const isMentionRoleSelect = interaction.customId.startsWith('rr_step_mention_role_');
+    const isDeliveryRoleSelect = interaction.customId.startsWith('rr_step_role_');
+
+    if (!isMentionRoleSelect && !isDeliveryRoleSelect) {
         return false;
     }
 
-    const channelId = interaction.customId.replace(
-        'rr_step_role_',
-        ''
-    );
-
     const roleId = interaction.values[0];
+    const session = rrSessions.get(interaction.user.id) || {};
 
-    const session = rrSessions.get(interaction.user.id) || { channelId };
-
-    if (!interaction.customId.startsWith('rr_step_mention_role_')) {
+    if (isDeliveryRoleSelect) {
+        const channelId = interaction.customId.replace('rr_step_role_', '');
+        session.channelId = channelId;
         session.roleId = roleId;
         rrSessions.set(interaction.user.id, session);
 
