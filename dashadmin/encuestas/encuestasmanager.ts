@@ -3,6 +3,7 @@ import {
     ButtonStyle,
     ActionRowBuilder, 
     ChannelSelectMenuBuilder, 
+    RoleSelectMenuBuilder,
     StringSelectMenuBuilder,
     ChannelType, 
     ButtonInteraction,
@@ -39,6 +40,12 @@ export async function handleEncuestaStart(interaction: ButtonInteraction): Promi
         .setCustomId('encuesta_pre_aviso_channel')
         .setPlaceholder('Canal avisos (reacciones)...');
 
+    const selectRole = new RoleSelectMenuBuilder()
+        .setCustomId('encuesta_pre_role')
+        .setPlaceholder('Rol a mencionar (opcional)...')
+        .setMinValues(0)
+        .setMaxValues(1);
+
     const selectDuration = new StringSelectMenuBuilder()
         .setCustomId('encuesta_pre_duration')
         .setPlaceholder('Duración (en días hasta 15)...')
@@ -63,8 +70,14 @@ export async function handleEncuestaStart(interaction: ButtonInteraction): Promi
             new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(selectLogChannel),
             new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(selectAvisoChannel),
             new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(selectDuration),
-            rowButton
+            new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(selectRole)
         ],
+        ephemeral: true
+    });
+
+    await interaction.followUp({
+        content: '➡️ Cuando termines de configurar los menús, pulsa para continuar:',
+        components: [rowButton],
         ephemeral: true
     });
 
@@ -73,7 +86,7 @@ export async function handleEncuestaStart(interaction: ButtonInteraction): Promi
 
 // 2. Maneja las selecciones de los menús previos (Corregido con deferUpdate para evitar error 10062)
 export async function handleEncuestaPreSelections(interaction: any): Promise<boolean> {
-    if (!['encuesta_pre_publish_channel', 'encuesta_pre_log_channel', 'encuesta_pre_aviso_channel', 'encuesta_pre_duration'].includes(interaction.customId)) {
+    if (!['encuesta_pre_publish_channel', 'encuesta_pre_log_channel', 'encuesta_pre_aviso_channel', 'encuesta_pre_duration', 'encuesta_pre_role'].includes(interaction.customId)) {
         return false;
     }
 
@@ -91,6 +104,8 @@ export async function handleEncuestaPreSelections(interaction: any): Promise<boo
         updateData.avisoChannelId = interaction.values[0];
     } else if (interaction.customId === 'encuesta_pre_duration') {
         updateData.durationDays = parseInt(interaction.values[0], 10);
+    } else if (interaction.customId === 'encuesta_pre_role') {
+        updateData.roleId = interaction.values[0] || null;
     }
 
     await pendingPollsCol.updateOne(
@@ -236,7 +251,12 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
             return true;
         }
 
-        const pollMessage = await publishChannel.send({ embeds: [embed] });
+        const roleId = pollData.roleId || null;
+        const pollMessage = await publishChannel.send({
+            content: roleId ? `<@&${roleId}>` : undefined,
+            allowedMentions: roleId ? { roles: [roleId] } : { parse: [] },
+            embeds: [embed]
+        });
 
         for (const option of parsedOptions) {
             try {
@@ -258,6 +278,7 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
             publishChannelId: pollData.publishChannelId,
             logChannelId: pollData.logChannelId,
             avisoChannelId: pollData.avisoChannelId,
+            roleId,
             title,
             description,
             options: parsedOptions,
