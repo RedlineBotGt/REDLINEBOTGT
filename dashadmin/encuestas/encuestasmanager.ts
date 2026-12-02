@@ -191,14 +191,14 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
             return true;
         }
 
-        const lines = optionsRaw.split('\\n').map(l => l.trim()).filter(l => l.length > 0);
+        const lines = optionsRaw.split('\n').map(l => l.trim()).filter(l => l.length > 0);
         if (lines.length < 2) {
             await interaction.editReply({ content: '❌ Debes introducir al menos 2 opciones (formato: [icono] [espacio] [opción] por cada fila).' });
             return true;
         }
 
         const parsedOptions = lines.map((optStr: string) => {
-            const match = optStr.match(/^(\\p{Extended_Pictographic}|\\p{Emoji_Component}|\\p{Symbol})+/u);
+            const match = optStr.match(/^(\p{Extended_Pictographic}|\p{Emoji_Component}|\p{Symbol})+/u);
             const emoji = match ? match[0] : '📌';
             const text = optStr.replace(emoji, '').trim();
             return { raw: optStr, emoji, text };
@@ -219,9 +219,9 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
             .setColor(0x00AAFF)
             .setTitle(title)
             .setDescription(
-                `${description}\\n\\n` +
-                `🕒 **Duración:** ${durationDays} ${durationDays === 1 ? 'día' : 'días'} (Expira: <t:${unixTimestamp}:R>)\\n\\n` +
-                parsedOptions.map((o: any) => `${o.emoji} ${o.text}`).join('\\n\\n')
+                `${description}\n\n` +
+                `🕒 **Duración:** ${durationDays} ${durationDays === 1 ? 'día' : 'días'} (Expira: <t:${unixTimestamp}:R>)\n\n` +
+                parsedOptions.map((o: any) => `${o.emoji} ${o.text}`).join('\n\n')
             )
             .setFooter({ text: `Encuesta creada por ${interaction.guild.name}` })
             .setTimestamp();
