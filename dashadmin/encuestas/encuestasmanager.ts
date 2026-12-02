@@ -427,7 +427,7 @@ export async function handleEncuestaReactionAdd(reaction: any, user: any) {
         if (reaction.partial) await reaction.fetch();
         if (reaction.message.partial) await reaction.message.fetch();
 
-        const { activePollsCol } = await getCollections();
+        const { activePollsCol, voteNotificationsCol } = await getCollections();
         const poll = await activePollsCol.findOne({ messageId: reaction.message.id });
         if (!poll || poll.closed || poll.cancelled) return;
 
@@ -445,6 +445,23 @@ export async function handleEncuestaReactionAdd(reaction: any, user: any) {
         );
 
         if (!matchedOption) return;
+
+        // Un mismo voto puede llegar a más de un proceso durante un redeploy.
+        // MongoDB aplica una clave única compartida para evitar avisos duplicados.
+        const emojiKey = reaction.emoji.id || reaction.emoji.name || emojiValue;
+        const timeBucket = Math.floor(Date.now() / 30000);
+        try {
+            await voteNotificationsCol.insertOne({
+                messageId: reaction.message.id,
+                userId: user.id,
+                emojiKey,
+                timeBucket,
+                createdAt: new Date()
+            });
+        } catch (dedupeError: any) {
+            if (dedupeError?.code === 11000) return;
+            throw dedupeError;
+        }
 
         const guild = reaction.message.guild;
         if (!guild) return;
