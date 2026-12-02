@@ -233,6 +233,12 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
             }
         }
 
+        const pollControls = new ActionRowBuilder<ButtonBuilder>().addComponents(
+            new ButtonBuilder().setCustomId(`encuesta_edit:${pollMessage.id}`).setLabel('Modificar encuesta').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId(`encuesta_cancel:${pollMessage.id}`).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger)
+        );
+        await pollMessage.edit({ components: [pollControls] });
+
         await activePollsCol.insertOne({
             guildId: interaction.guildId,
             messageId: pollMessage.id,
@@ -240,6 +246,7 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
             logChannelId: pollData.logChannelId,
             avisoChannelId: pollData.avisoChannelId,
             title: title,
+            description: description,
             options: parsedOptions,
             durationDays: durationDays,
             expiresAt: expiresAt,
@@ -262,6 +269,137 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
     return true;
 }
 
+
+/** Comprueba que quien gestiona la encuesta sea administrador o staff. */
+function canManagePoll(interaction: any): boolean {
+    const member = interaction.member;
+    const roleIds = member?.roles?.cache ? Array.from(member.roles.cache.keys()) : [];
+    return Boolean(
+        interaction.memberPermissions?.has('Administrator') ||
+        roleIds.includes('1462964614844256256') ||
+        roleIds.includes('1462964758071214131')
+    );
+}
+
+function buildPollEmbed(poll: any): EmbedBuilder {
+    const expiresAt = Math.floor(new Date(poll.expiresAt).getTime() / 1000);
+    const durationText = poll.durationDays
+        ? `Duración: ${poll.durationDays} ${poll.durationDays === 1 ? 'día' : 'días'}`
+        : 'Encuesta activa';
+    return new EmbedBuilder()
+        .setColor(0x00AAFF)
+        .setTitle(poll.title)
+        .setDescription(
+            `${poll.description || ''}\n\n🕒 **${durationText}** (Expira: <t:${expiresAt}:R>)\n\n` +
+            poll.options.map((o: any) => `${o.emoji} ${o.text}`).join('\n\n')
+        )
+        .setFooter({ text: 'Encuesta activa · REDLINE BOT GT' });
+}
+
+export async function handlePollManagement(interaction: any): Promise<boolean> {
+    const editMatch = /^encuesta_edit:(.+)$/.exec(interaction.customId || '');
+    const cancelMatch = /^encuesta_cancel:(.+)$/.exec(interaction.customId || '');
+    const modalMatch = /^encuesta_edit_modal:(.+)$/.exec(interaction.customId || '');
+    if (!editMatch && !cancelMatch && !modalMatch) return false;
+
+    if (!canManagePoll(interaction)) {
+        await interaction.reply({ content: '❌ Solo administración o staff pueden gestionar encuestas.', ephemeral: true });
+        return true;
+    }
+
+    const messageId = (editMatch || cancelMatch || modalMatch)![1];
+    const { activePollsCol } = await getCollections();
+    const poll = await activePollsCol.findOne({ messageId });
+    if (!poll || poll.closed || poll.cancelled) {
+        await interaction.reply({ content: 'Esta encuesta ya no está activa.', ephemeral: true });
+        return true;
+    }
+
+    if (editMatch) {
+        const modal = new ModalBuilder()
+            .setCustomId(`encuesta_edit_modal:${messageId}`)
+            .setTitle('Modificar encuesta');
+        const titleInput = new TextInputBuilder().setCustomId('edit_title').setLabel('Título').setStyle(TextInputStyle.Short).setRequired(true).setValue(poll.title).setMaxLength(256);
+        const descInput = new TextInputBuilder().setCustomId('edit_desc').setLabel('Descripción').setStyle(TextInputStyle.Paragraph).setRequired(true).setValue(poll.description || '').setMaxLength(4000);
+        const optionsInput = new TextInputBuilder().setCustomId('edit_options').setLabel('Opciones (emoji + texto, una por línea)').setStyle(TextInputStyle.Paragraph).setRequired(true).setValue(poll.options.map((o: any) => `${o.emoji} ${o.text}`).join('\n')).setMaxLength(4000);
+        modal.addComponents(
+            new ActionRowBuilder<TextInputBuilder>().addComponents(titleInput),
+            new ActionRowBuilder<TextInputBuilder>().addComponents(descInput),
+            new ActionRowBuilder<TextInputBuilder>().addComponents(optionsInput)
+        );
+        await interaction.showModal(modal);
+        return true;
+    }
+
+    if (cancelMatch) {
+        await activePollsCol.updateOne({ _id: poll._id, closed: { $ne: true } }, { $set: { closed: true, cancelled: true, cancelledAt: new Date() } });
+        const channel = await interaction.guild.channels.fetch(poll.publishChannelId).catch(() => null);
+        const message = channel?.isTextBased() ? await channel.messages.fetch(messageId).catch(() => null) : null;
+        if (message) {
+            const cancelledEmbed = EmbedBuilder.from(message.embeds[0] || new EmbedBuilder())
+                .setColor(0x777777)
+                .setTitle(`🚫 [CANCELADA] ${poll.title}`)
+                .setFooter({ text: 'Encuesta cancelada por administración' })
+                .setTimestamp();
+            await message.edit({ embeds: [cancelledEmbed], components: [] }).catch(() => {});
+        }
+        await interaction.reply({ content: '🚫 Encuesta cancelada. No se publicarán resultados finales y el registro se conserva.', ephemeral: true });
+        return true;
+    }
+
+    const title = interaction.fields.getTextInputValue('edit_title').trim();
+    const description = interaction.fields.getTextInputValue('edit_desc').trim();
+    const lines = interaction.fields.getTextInputValue('edit_options').split('\n').map((line: string) => line.trim()).filter(Boolean);
+    if (!title || lines.length < 2) {
+        await interaction.reply({ content: 'Debes indicar un título y al menos dos opciones.', ephemeral: true });
+        return true;
+    }
+    const options = lines.map((raw: string) => {
+        const match = raw.match(/^(\p{Extended_Pictographic}|\p{Emoji_Component}|\p{Symbol})+/u);
+        const emoji = match ? match[0] : '📌';
+        return { raw, emoji, text: raw.replace(emoji, '').trim() };
+    });
+    const uniqueEmojis = new Set(options.map((o: any) => o.emoji));
+    if (uniqueEmojis.size !== options.length) {
+        await interaction.reply({ content: 'Cada opción debe tener un emoji distinto para conservar correctamente los votos.', ephemeral: true });
+        return true;
+    }
+
+    const channel = await interaction.guild.channels.fetch(poll.publishChannelId).catch(() => null);
+    const message = channel?.isTextBased() ? await channel.messages.fetch(messageId).catch(() => null) : null;
+    if (!message) {
+        await interaction.reply({ content: 'No encuentro el mensaje original de la encuesta.', ephemeral: true });
+        return true;
+    }
+
+    const oldEmojis = new Set(poll.options.map((o: any) => o.emoji));
+    const newEmojis = new Set(options.map((o: any) => o.emoji));
+    for (const oldOption of poll.options) {
+        if (!newEmojis.has(oldOption.emoji)) {
+            const reaction = message.reactions.cache.find((r: any) =>
+                r.emoji.toString() === oldOption.emoji || r.emoji.name === oldOption.emoji
+            );
+            if (reaction) await reaction.remove().catch(() => {});
+        }
+    }
+    for (const option of options) {
+        if (!oldEmojis.has(option.emoji)) await message.react(option.emoji).catch((err: any) => console.error('No se pudo añadir reacción de nueva opción:', err));
+    }
+
+    await activePollsCol.updateOne(
+        { _id: poll._id, closed: { $ne: true } },
+        { $set: { title, description, options, updatedAt: new Date() } }
+    );
+    const updatedPoll = { ...poll, title, description, options };
+    const controls = new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder().setCustomId(`encuesta_edit:${messageId}`).setLabel('Modificar encuesta').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId(`encuesta_cancel:${messageId}`).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger)
+    );
+    await message.edit({ embeds: [buildPollEmbed(updatedPoll)], components: [controls] });
+    await interaction.reply({ content: '✅ Encuesta modificada. Los votos de las opciones que siguen existiendo se conservan; las opciones eliminadas dejan de contar.', ephemeral: true });
+    return true;
+}
+
 // 5. Maneja las reacciones de los usuarios y envía aviso al canal de avisos seleccionado
 export async function handleEncuestaReactionAdd(reaction: any, user: any) {
     try {
@@ -272,7 +410,7 @@ export async function handleEncuestaReactionAdd(reaction: any, user: any) {
 
         const { activePollsCol } = await getCollections();
         const poll = await activePollsCol.findOne({ messageId: reaction.message.id });
-        if (!poll || poll.closed) return;
+        if (!poll || poll.closed || poll.cancelled) return;
 
         if (poll.expiresAt && new Date() > new Date(poll.expiresAt)) {
             return; 
