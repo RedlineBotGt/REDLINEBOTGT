@@ -26,6 +26,7 @@ import { buildModalImageAttachments } from '../../handlers/modalImageUpload';
 const rrSessions = new Map<string, {
     channelId?: string;
     roleId?: string;
+    mentionRoleId?: string;
 }>();
 
 // =====================================================
@@ -194,16 +195,38 @@ export async function handleRrRoleSelect(
 
     const roleId = interaction.values[0];
 
-    const session = rrSessions.get(interaction.user.id) || {
-        channelId
-    };
+    const session = rrSessions.get(interaction.user.id) || { channelId };
 
-    session.roleId = roleId;
+    if (!interaction.customId.startsWith('rr_step_mention_role_')) {
+        session.roleId = roleId;
+        rrSessions.set(interaction.user.id, session);
 
+        const mentionRoleSelect = new RoleSelectMenuBuilder()
+            .setCustomId(`rr_step_mention_role_${channelId}_${roleId}`)
+            .setPlaceholder('Selecciona el rol que se mencionará en el texto');
+
+        const row = new ActionRowBuilder<RoleSelectMenuBuilder>()
+            .addComponents(mentionRoleSelect);
+
+        await interaction.update({
+            content: '📋 **Paso 3/4:** Selecciona el rol que se mencionará en el mensaje.',
+            components: [row]
+        });
+        return true;
+    }
+
+    const parts = interaction.customId.replace('rr_step_mention_role_', '').split('_');
+    const selectedChannelId = parts[0];
+    const deliveryRoleId = parts[1];
+    const mentionRoleId = roleId;
+
+    session.channelId = selectedChannelId;
+    session.roleId = deliveryRoleId;
+    session.mentionRoleId = mentionRoleId;
     rrSessions.set(interaction.user.id, session);
 
     const modal = new ModalBuilder()
-        .setCustomId(`rr_step_modal_${channelId}_${roleId}`)
+        .setCustomId(`rr_step_modal_${selectedChannelId}_${deliveryRoleId}_${mentionRoleId}`)
         .setTitle('Configurar Reaction Role');
 
     const contentInput = new TextInputBuilder()
@@ -215,8 +238,8 @@ export async function handleRrRoleSelect(
     const emojiInput = new TextInputBuilder()
         .setCustomId('rr_input_emoji')
         .setStyle(TextInputStyle.Short)
-        .setPlaceholder('Ej: 🎮')
-        .setRequired(true);
+        .setPlaceholder('Opcional')
+        .setRequired(false);
 
     const imageUpload = new FileUploadBuilder()
         .setCustomId('rr_input_image')
@@ -264,6 +287,7 @@ export async function handleRrContentSubmit(
 
     const channelId = parts[0];
     const roleId = parts[1];
+    const mentionRoleId = parts[2];
 
     const messageText = interaction.fields.getTextInputValue(
         'rr_input_content'
@@ -271,7 +295,7 @@ export async function handleRrContentSubmit(
 
     const emoji = interaction.fields.getTextInputValue(
         'rr_input_emoji'
-    );
+    ).trim();
 
     const uploadedImages = Array.from(
         interaction.fields.getUploadedFiles('rr_input_image')?.values() ?? []
@@ -292,6 +316,7 @@ export async function handleRrContentSubmit(
         const targetChannel = await guild.channels.fetch(channelId);
 
         const role = await guild.roles.fetch(roleId);
+        const mentionRole = await guild.roles.fetch(mentionRoleId);
 
         if (
             !targetChannel ||
@@ -305,11 +330,10 @@ export async function handleRrContentSubmit(
             return true;
         }
 
-        if (!role) {
+        if (!role || !mentionRole) {
             await interaction.editReply({
-                content: '❌ El rol seleccionado no existe en este servidor.'
+                content: '❌ El rol de entrega o el rol que se menciona ya no existe en este servidor.'
             });
-
             return true;
         }
 
@@ -320,29 +344,32 @@ export async function handleRrContentSubmit(
         // Convertir las menciones escritas como @Nombre
         // en menciones reales de Discord.
 
-        const escapedRoleName = role.name.replace(
-            /[.*+?^${}()|[\]\\]/g,
-            '\\$&'
+        const escapedRoleName = mentionRole.name.replace(
+            /[.*+?^${}()|[\\]\\]/g,
+            '\\\\$&'
         );
 
         const roleMentionPattern = new RegExp(
-            `@${escapedRoleName}(?![\\w-])`,
+            `@${escapedRoleName}(?![\\\\w-])`,
             'gi'
         );
 
         const finalMessageText = messageText.replace(
             roleMentionPattern,
-            `<@&${role.id}>`
+            `<@&${mentionRole.id}>`
         );
 
         const actionRow = new ActionRowBuilder<ButtonBuilder>()
             .addComponents(
                 new ButtonBuilder()
                     .setCustomId(customButtonId)
-                    .setLabel(`Obtener ${role.name}`)
+                    .setLabel('GTCUP3')
                     .setStyle(ButtonStyle.Primary)
-                    .setEmoji(emoji)
             );
+
+        if (emoji) {
+            actionRow.components[0].setEmoji(emoji);
+        }
 
         // No se añade ninguna mención automática al principio.
         // Solo se permiten menciones del rol seleccionado.
@@ -354,7 +381,7 @@ export async function handleRrContentSubmit(
             components: [actionRow],
             files: imageAttachments,
             allowedMentions: {
-                roles: [role.id],
+                roles: [mentionRole.id],
                 parse: []
             }
         });
@@ -369,6 +396,8 @@ export async function handleRrContentSubmit(
             buttonId: customButtonId,
             roleId: role.id,
             roleName: role.name,
+            mentionRoleId: mentionRole.id,
+            mentionRoleName: mentionRole.name,
             content: finalMessageText,
             createdAt: new Date()
         });
