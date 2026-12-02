@@ -358,17 +358,17 @@ export async function handleRrContentSubmit(
             `<@&${mentionRole.id}>`
         );
 
-        const actionRow = new ActionRowBuilder<ButtonBuilder>()
-            .addComponents(
-                new ButtonBuilder()
-                    .setCustomId(customButtonId)
-                    .setLabel('GTCUP3')
-                    .setStyle(ButtonStyle.Primary)
-            );
+        const button = new ButtonBuilder()
+            .setCustomId(customButtonId)
+            .setLabel('GTCUP3')
+            .setStyle(ButtonStyle.Primary);
 
         if (emoji) {
-            actionRow.components[0].setEmoji(emoji);
+            button.setEmoji(emoji);
         }
+
+        const actionRow = new ActionRowBuilder<ButtonBuilder>()
+            .addComponents(button);
 
         // No se añade ninguna mención automática al principio.
         // Solo se permiten menciones del rol seleccionado.
