@@ -2,7 +2,8 @@ import {
     handleEncuestaStart, 
     handleEncuestaPreSelections, 
     handleEncuestaOpenModalButton, 
-    handleEncuestaFinalSubmit 
+    handleEncuestaFinalSubmit,
+    handlePollManagement
 } from './encuestasmanager';
 
 /**
@@ -10,6 +11,11 @@ import {
  */
 export async function handleEncuestaInteractions(interaction: any): Promise<boolean> {
     try {
+        // Gestión de encuestas ya publicadas (modificar/cancelar).
+        if (interaction.isButton() || interaction.isModalSubmit()) {
+            const handledManagement = await handlePollManagement(interaction);
+            if (handledManagement) return true;
+        }
         // 1. Botón inicial del panel para crear encuesta
         if (interaction.isButton() && interaction.customId === 'dash_btn_encuesta_create') {
             return await handleEncuestaStart(interaction);
