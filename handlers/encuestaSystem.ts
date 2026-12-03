@@ -340,6 +340,7 @@ export function setupPollSystem(client: Client) {
 
                     const results = [];
                     let totalVotes = 0;
+                    const participantIds = new Set<string>();
 
                     if (publishChannel) {
                         const message = await publishChannel.messages.fetch(poll.messageId).catch(() => null);
@@ -348,8 +349,26 @@ export function setupPollSystem(client: Client) {
                                 const reaction = message.reactions.cache.get(opt.emoji);
                                 let voteCount = 0;
                                 if (reaction) {
-                                    const users = await reaction.users.fetch();
-                                    voteCount = users.filter(u => !u.bot).size;
+                                    let after: string | undefined;
+                                    let fetchedUsers;
+
+                                    do {
+                                        fetchedUsers = await reaction.users.fetch({
+                                            limit: 100,
+                                            ...(after ? { after } : {})
+                                        });
+
+                                        const humanUsers = fetchedUsers.filter(u => !u.bot);
+                                        voteCount += humanUsers.size;
+
+                                        for (const voter of humanUsers.values()) {
+                                            participantIds.add(voter.id);
+                                        }
+
+                                        after = fetchedUsers.size === 100
+                                            ? fetchedUsers.last()?.id
+                                            : undefined;
+                                    } while (after);
                                 }
                                 totalVotes += voteCount;
                                 results.push({ ...opt, votes: voteCount });
