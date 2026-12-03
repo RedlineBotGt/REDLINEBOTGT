@@ -194,7 +194,7 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
         const { pendingPollsCol, activePollsCol } = await getCollections();
         const pollData = await pendingPollsCol.findOne({ userId: interaction.user.id });
 
-        if (!pollData || !pollData.publishChannelId || !pollData.logChannelId || !pollData.avisoChannelId || !pollData.durationDays || !interaction.guild) {
+        if (!pollData || !pollData.publishChannelId || !pollData.avisoChannelId || !pollData.durationDays || !interaction.guild) {
             await interaction.editReply({ content: '❌ Faltan datos de configuración. Por favor, vuelve a iniciar la encuesta desde el panel.' });
             return true;
         }
