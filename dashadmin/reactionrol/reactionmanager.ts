@@ -410,7 +410,7 @@ export async function handleRrContentSubmit(
         ? await col.findOne({ guildId: interaction.guildId, messageId })
         : null;
     if (isEditModal && !existingConfig) {
-        await interaction.reply({ content: '⚠️ Ese Reaction Role ya no existe.', flags: [MessageFlags.Ephemeral] });
+        await interaction.editReply({ content: '⚠️ Ese Reaction Role ya no existe.' });
         return true;
     }
     const channelId = isEditModal ? existingConfig.channelId : parts[0];
