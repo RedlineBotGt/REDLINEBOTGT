@@ -453,7 +453,7 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
             })));
         const buttons = new ActionRowBuilder<ButtonBuilder>().addComponents(
             new ButtonBuilder().setCustomId('encuesta_edit_content:' + messageId).setLabel('Editar texto, opciones e imagen').setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId('encuesta_edit_image_remove:' + messageId).setLabel('Quitar imagen').setStyle(ButtonStyle.Secondary).setDisabled(!poll.imageUrl && !poll.image)
+            new ButtonBuilder().setCustomId('encuesta_edit_image_remove:' + messageId).setLabel('Quitar imagen').setStyle(ButtonStyle.Secondary)
         );
         await interaction.reply({
             content: '🛠️ **Modificar encuesta**\nPuedes cambiar cada ajuste por separado. El canal donde está publicada no se puede cambiar para proteger los votos y las reacciones.',
