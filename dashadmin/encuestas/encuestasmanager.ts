@@ -374,12 +374,12 @@ async function publishPollResults(guild: any, poll: any, activePollsCol: any, cl
         .setColor(0xFF5500)
         .setTitle(`🔴 [RESULTADOS FINALES] ${poll.title}`)
         .setDescription(
-            `La votación ha finalizado.\\n\\n` +
-            `📊 **Total de votos emitidos:** ${totalVotes}\\n` +
-            `👥 **Miembros participantes:** ${participantIds.size}\\n\\n` +
+            `La votación ha finalizado.\n\n` +
+            `📊 **Total de votos emitidos:** ${totalVotes}\n` +
+            `👥 **Miembros participantes:** ${participantIds.size}\n\n` +
             resultsWithPercentage.map(option =>
                 `${option.emoji} ➔ **${option.votes} ${option.votes === 1 ? 'voto' : 'votos'} a favor** de ${option.text} (**${option.percentage}%**)`
-            ).join('\\n')
+            ).join('\n')
         )
         .setFooter({ text: `Encuesta finalizada: ${closedBy}` })
         .setTimestamp();
@@ -463,16 +463,16 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
     }
 
     if (finishMatch) {
+        await interaction.deferReply({ ephemeral: true });
         const claim = await activePollsCol.updateOne(
             { _id: poll._id, closed: { $ne: true }, closing: { $ne: true } },
             { $set: { closing: true, closingAt: new Date() } }
         );
         if (!claim.modifiedCount) {
-            await interaction.reply({ content: 'La encuesta ya se está finalizando o ha dejado de estar activa.', ephemeral: true });
+            await interaction.editReply({ content: 'La encuesta ya se está finalizando o ha dejado de estar activa.' });
             return true;
         }
 
-        await interaction.deferReply({ ephemeral: true });
         try {
             await publishPollResults(interaction.guild, poll, activePollsCol, `manualmente por ${interaction.user.tag}`);
             await interaction.editReply({ content: '✅ Encuesta finalizada y resultados publicados.' });
