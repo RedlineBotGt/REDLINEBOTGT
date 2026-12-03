@@ -361,30 +361,13 @@ export function setupPollSystem(client: Client) {
                                 return { ...o, percentage };
                             });
 
-                            resultsWithPercentage.sort((a, b) => b.votes - a.votes);
-
-                            // Detectar ganadores y empates
-                            const maxVotes = Math.max(...resultsWithPercentage.map(o => o.votes));
-                            const winners = resultsWithPercentage.filter(o => o.votes === maxVotes);
-
-                            let winnerText = '';
-                            if (maxVotes === 0) {
-                                winnerText = '❌ No se registraron votos.';
-                            } else if (winners.length > 1) {
-                                winnerText = `🤝 **¡Empate!** (${winners.map(w => `${w.emoji}${w.text}`).join(', ')}) con **${maxVotes}** votos (${winners[0].percentage}%)`;
-                            } else {
-                                winnerText = `🏆 **${winners[0].emoji} ${winners[0].text}** (${winners[0].votes} votos - **${winners[0].percentage}%**)`;
-                            }
-
                             const finalEmbed = new EmbedBuilder()
                                 .setColor(0xFF5500)
                                 .setTitle(`🔴 [RESULTADOS FINALES] ${poll.title}`)
                                 .setDescription(
                                     `La votación ha finalizado.\n\n` +
-                                    `📊 **Total de votos:** ${totalVotes}\n\n` +
-                                    `✨ **Opción Ganadora:**\n${winnerText}\n\n` +
-                                    `📋 **Desglose completo:**\n` +
-                                    resultsWithPercentage.map(o => `${o.emoji} ➔ ${o.text}: **${o.votes}** votos (**${o.percentage}%**)`.trim()).join('\n')
+                                    `📊 **Total de votos emitidos:** ${totalVotes}\n\n` +
+                                    resultsWithPercentage.map(o => `${o.emoji} ➔ **${o.votes} ${o.votes === 1 ? 'voto' : 'votos'} a favor** de ${o.text} (**${o.percentage}%**)`.trim()).join('\n')
                                 )
                                 .setFooter({ text: `Encuesta finalizada automáticamente` })
                                 .setTimestamp();
