@@ -32,10 +32,6 @@ export async function handleEncuestaStart(interaction: ButtonInteraction): Promi
         .setPlaceholder('Canal destino de la encuesta...')
         .addChannelTypes(ChannelType.GuildText);
 
-    const selectLogChannel = new ChannelSelectMenuBuilder()
-        .setCustomId('encuesta_pre_log_channel')
-        .setPlaceholder('Canal destino respuestas...');
-
     const selectAvisoChannel = new ChannelSelectMenuBuilder()
         .setCustomId('encuesta_pre_aviso_channel')
         .setPlaceholder('Canal avisos (reacciones)...');
@@ -67,7 +63,6 @@ export async function handleEncuestaStart(interaction: ButtonInteraction): Promi
         content: '📊 **Configuración de Encuesta:** Selecciona las opciones en los menús desplegables y pulsa el botón:',
         components: [
             new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(selectPublishChannel),
-            new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(selectLogChannel),
             new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(selectAvisoChannel),
             new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(selectDuration),
             new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(selectRole)
@@ -86,7 +81,7 @@ export async function handleEncuestaStart(interaction: ButtonInteraction): Promi
 
 // 2. Maneja las selecciones de los menús previos (Corregido con deferUpdate para evitar error 10062)
 export async function handleEncuestaPreSelections(interaction: any): Promise<boolean> {
-    if (!['encuesta_pre_publish_channel', 'encuesta_pre_log_channel', 'encuesta_pre_aviso_channel', 'encuesta_pre_duration', 'encuesta_pre_role'].includes(interaction.customId)) {
+    if (!['encuesta_pre_publish_channel', 'encuesta_pre_aviso_channel', 'encuesta_pre_duration', 'encuesta_pre_role'].includes(interaction.customId)) {
         return false;
     }
 
@@ -98,8 +93,6 @@ export async function handleEncuestaPreSelections(interaction: any): Promise<boo
 
     if (interaction.customId === 'encuesta_pre_publish_channel') {
         updateData.publishChannelId = interaction.values[0];
-    } else if (interaction.customId === 'encuesta_pre_log_channel') {
-        updateData.logChannelId = interaction.values[0];
     } else if (interaction.customId === 'encuesta_pre_aviso_channel') {
         updateData.avisoChannelId = interaction.values[0];
     } else if (interaction.customId === 'encuesta_pre_duration') {
@@ -125,7 +118,7 @@ export async function handleEncuestaOpenModalButton(interaction: ButtonInteracti
     const { pendingPollsCol } = await getCollections();
     const pollData = await pendingPollsCol.findOne({ userId: interaction.user.id });
 
-    if (!pollData || !pollData.publishChannelId || !pollData.logChannelId || !pollData.avisoChannelId || !pollData.durationDays) {
+    if (!pollData || !pollData.publishChannelId || !pollData.avisoChannelId || !pollData.durationDays) {
         await interaction.reply({
             content: '❌ Debes configurar obligatoriamente todos los campos en los menús desplegables antes de abrir el formulario.',
             ephemeral: true
@@ -277,7 +270,6 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
             guildId: interaction.guildId,
             messageId: pollMessage.id,
             publishChannelId: pollData.publishChannelId,
-            logChannelId: pollData.logChannelId,
             avisoChannelId: pollData.avisoChannelId,
             roleId,
             title,
@@ -333,7 +325,6 @@ function buildPollEmbed(poll: any): EmbedBuilder {
  */
 async function publishPollResults(guild: any, poll: any, activePollsCol: any, closedBy: string): Promise<void> {
     const publishChannel = await guild.channels.fetch(poll.publishChannelId).catch(() => null) as TextChannel;
-    const logChannel = await guild.channels.fetch(poll.logChannelId).catch(() => null) as TextChannel;
     if (!publishChannel || !publishChannel.isTextBased() || !('messages' in publishChannel)) {
         throw new Error('No se encuentra el canal de publicación de la encuesta.');
     }
