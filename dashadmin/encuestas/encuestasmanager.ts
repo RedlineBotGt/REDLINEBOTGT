@@ -279,7 +279,8 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
             expiresAt,
             closed: false,
             createdAt: new Date(),
-            creationInteractionId: interaction.id
+            creationInteractionId: interaction.id,
+            imageUrl: uploadedImage?.contentType?.startsWith('image/') ? uploadedImage.url : null
         });
 
         await pendingPollsCol.deleteOne({ userId: interaction.user.id });
@@ -396,14 +397,22 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
     const cancelMatch = /^encuesta_cancel:(.+)$/.exec(interaction.customId || '');
     const finishMatch = /^encuesta_finish:(.+)$/.exec(interaction.customId || '');
     const modalMatch = /^encuesta_edit_modal:(.+)$/.exec(interaction.customId || '');
-    if (!editMatch && !cancelMatch && !finishMatch && !modalMatch) return false;
+    const contentMatch = /^encuesta_edit_content:(.+)$/.exec(interaction.customId || '');
+    const avisoMatch = /^encuesta_edit_aviso:(.+)$/.exec(interaction.customId || '');
+    const roleMatch = /^encuesta_edit_role:(.+)$/.exec(interaction.customId || '');
+    const durationMatch = /^encuesta_edit_duration:(.+)$/.exec(interaction.customId || '');
+    const removeImageMatch = /^encuesta_edit_image_remove:(.+)$/.exec(interaction.customId || '');
+    if (!editMatch && !cancelMatch && !finishMatch && !modalMatch && !contentMatch &&
+        !avisoMatch && !roleMatch && !durationMatch && !removeImageMatch) return false;
 
     if (!canManagePoll(interaction)) {
         await interaction.reply({ content: '❌ Solo administración o staff pueden gestionar encuestas.', ephemeral: true });
         return true;
     }
 
-    const messageId = (editMatch || cancelMatch || finishMatch || modalMatch)![1];
+    const match = editMatch || cancelMatch || finishMatch || modalMatch || contentMatch ||
+        avisoMatch || roleMatch || durationMatch || removeImageMatch;
+    const messageId = match![1];
     const { activePollsCol } = await getCollections();
     const poll = await activePollsCol.findOne({ messageId });
     if (!poll || poll.closed || poll.cancelled) {
@@ -411,30 +420,135 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
         return true;
     }
 
+    const getOriginalMessage = async () => {
+        const channel = await interaction.guild.channels.fetch(poll.publishChannelId).catch(() => null);
+        return channel?.isTextBased() && 'messages' in channel
+            ? await channel.messages.fetch(messageId).catch(() => null)
+            : null;
+    };
+
+    const buildControls = () => new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder().setCustomId('encuesta_edit:' + messageId).setLabel('Modificar encuesta').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('encuesta_cancel:' + messageId).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger),
+        new ButtonBuilder().setCustomId('encuesta_finish:' + messageId).setLabel('Finalizar encuesta').setStyle(ButtonStyle.Success)
+    );
+
     if (editMatch) {
+        const avisoSelect = new ChannelSelectMenuBuilder()
+            .setCustomId('encuesta_edit_aviso:' + messageId)
+            .setPlaceholder('Cambiar canal de avisos...')
+            .addChannelTypes(ChannelType.GuildText);
+        const roleSelect = new RoleSelectMenuBuilder()
+            .setCustomId('encuesta_edit_role:' + messageId)
+            .setPlaceholder('Cambiar o quitar rol mencionado...')
+            .setMinValues(0)
+            .setMaxValues(1);
+        const durationSelect = new StringSelectMenuBuilder()
+            .setCustomId('encuesta_edit_duration:' + messageId)
+            .setPlaceholder('Duración actual: ' + (poll.durationDays || '?') + ' días')
+            .addOptions(Array.from({ length: 15 }, (_, i) => ({
+                label: (i + 1) + ' ' + (i === 0 ? 'día' : 'días'),
+                value: String(i + 1),
+                default: Number(poll.durationDays) === i + 1
+            })));
+        const buttons = new ActionRowBuilder<ButtonBuilder>().addComponents(
+            new ButtonBuilder().setCustomId('encuesta_edit_content:' + messageId).setLabel('Editar texto, opciones e imagen').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('encuesta_edit_image_remove:' + messageId).setLabel('Quitar imagen').setStyle(ButtonStyle.Secondary).setDisabled(!poll.imageUrl && !poll.image)
+        );
+        await interaction.reply({
+            content: '🛠️ **Modificar encuesta**\nPuedes cambiar cada ajuste por separado. El canal donde está publicada no se puede cambiar para proteger los votos y las reacciones.',
+            components: [
+                new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(avisoSelect),
+                new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(roleSelect),
+                new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(durationSelect),
+                buttons
+            ],
+            ephemeral: true
+        });
+        return true;
+    }
+
+    if (avisoMatch || roleMatch || durationMatch) {
+        await interaction.deferUpdate();
+        const update: any = { updatedAt: new Date() };
+        if (avisoMatch) update.avisoChannelId = interaction.values[0];
+        if (roleMatch) update.roleId = interaction.values?.[0] || null;
+        if (durationMatch) {
+            const days = Number(interaction.values[0]);
+            if (!Number.isInteger(days) || days < 1 || days > 15) {
+                await interaction.followUp({ content: '❌ Duración no válida.', ephemeral: true });
+                return true;
+            }
+            const expiresAt = new Date();
+            expiresAt.setDate(expiresAt.getDate() + days);
+            update.durationDays = days;
+            update.expiresAt = expiresAt;
+        }
+        await activePollsCol.updateOne({ _id: poll._id, closed: { $ne: true } }, { $set: update });
+        const updatedPoll = { ...poll, ...update };
+        const message = await getOriginalMessage();
+        if (message) {
+            const embed = buildPollEmbed(updatedPoll);
+            const imageUrl = poll.imageUrl || message.embeds[0]?.image?.url;
+            if (imageUrl) embed.setImage(imageUrl);
+            await message.edit({
+                content: Object.prototype.hasOwnProperty.call(update, 'roleId') && update.roleId
+                    ? '<@&' + update.roleId + '>'
+                    : (Object.prototype.hasOwnProperty.call(update, 'roleId') ? '' : message.content),
+                allowedMentions: Object.prototype.hasOwnProperty.call(update, 'roleId')
+                    ? (update.roleId ? { roles: [update.roleId] } : { parse: [] })
+                    : undefined,
+                embeds: [embed],
+                components: [buildControls()]
+            });
+        }
+        await interaction.followUp({ content: '✅ Ajuste actualizado. Los votos y las reacciones se mantienen.', ephemeral: true });
+        return true;
+    }
+
+    if (contentMatch) {
         const modal = new ModalBuilder()
-            .setCustomId(`encuesta_edit_modal:${messageId}`)
-            .setTitle('Modificar encuesta');
-        const titleInput = new TextInputBuilder().setCustomId('edit_title').setLabel('Título').setStyle(TextInputStyle.Short).setRequired(true).setValue(poll.title).setMaxLength(256);
-        const descInput = new TextInputBuilder().setCustomId('edit_desc').setLabel('Descripción').setStyle(TextInputStyle.Paragraph).setRequired(true).setValue(poll.description || '').setMaxLength(4000);
-        const optionsInput = new TextInputBuilder().setCustomId('edit_options').setLabel('Opciones (emoji + texto, una por línea)').setStyle(TextInputStyle.Paragraph).setRequired(true).setValue(poll.options.map((o: any) => `${o.emoji} ${o.text}`).join('\n')).setMaxLength(4000);
-        modal.addComponents(
-            new ActionRowBuilder<TextInputBuilder>().addComponents(titleInput),
-            new ActionRowBuilder<TextInputBuilder>().addComponents(descInput),
-            new ActionRowBuilder<TextInputBuilder>().addComponents(optionsInput)
+            .setCustomId('encuesta_edit_modal:' + messageId)
+            .setTitle('Modificar contenido');
+        const titleInput = new TextInputBuilder().setCustomId('edit_title').setStyle(TextInputStyle.Short)
+            .setRequired(false).setValue(poll.title || '').setMaxLength(256);
+        const descInput = new TextInputBuilder().setCustomId('edit_desc').setStyle(TextInputStyle.Paragraph)
+            .setRequired(false).setValue(poll.description || '').setMaxLength(4000);
+        const optionsInput = new TextInputBuilder().setCustomId('edit_options').setStyle(TextInputStyle.Paragraph)
+            .setRequired(false).setValue((poll.options || []).map((o: any) => o.emoji + ' ' + o.text).join('\n')).setMaxLength(4000);
+        const imageInput = new FileUploadBuilder().setCustomId('edit_image').setMinValues(0).setMaxValues(1).setRequired(false);
+        modal.addLabelComponents(
+            new LabelBuilder().setLabel('Título').setTextInputComponent(titleInput),
+            new LabelBuilder().setLabel('Descripción').setTextInputComponent(descInput),
+            new LabelBuilder().setLabel('Opciones (emoji + texto, una por línea)').setTextInputComponent(optionsInput),
+            new LabelBuilder().setLabel('Sustituir imagen (opcional)')
+                .setDescription('Si no adjuntas otra imagen, se conserva la actual. Usa «Quitar imagen» en el menú para eliminarla.')
+                .setFileUploadComponent(imageInput)
         );
         await interaction.showModal(modal);
         return true;
     }
 
+    if (removeImageMatch) {
+        const message = await getOriginalMessage();
+        if (!message) {
+            await interaction.reply({ content: '❌ No encuentro el mensaje original de la encuesta.', ephemeral: true });
+            return true;
+        }
+        const embed = EmbedBuilder.from(message.embeds[0] || new EmbedBuilder()).setImage(null);
+        await activePollsCol.updateOne({ _id: poll._id, closed: { $ne: true } }, { $set: { imageUrl: null, updatedAt: new Date() } });
+        await message.edit({ embeds: [embed], components: [buildControls()] });
+        await interaction.reply({ content: '✅ Imagen eliminada. Los votos se mantienen.', ephemeral: true });
+        return true;
+    }
+
     if (cancelMatch) {
         await activePollsCol.updateOne({ _id: poll._id, closed: { $ne: true } }, { $set: { closed: true, cancelled: true, cancelledAt: new Date() } });
-        const channel = await interaction.guild.channels.fetch(poll.publishChannelId).catch(() => null);
-        const message = channel?.isTextBased() ? await channel.messages.fetch(messageId).catch(() => null) : null;
+        const message = await getOriginalMessage();
         if (message) {
             const cancelledEmbed = EmbedBuilder.from(message.embeds[0] || new EmbedBuilder())
                 .setColor(0x777777)
-                .setTitle(`🚫 [CANCELADA] ${poll.title}`)
+                .setTitle('🚫 [CANCELADA] ' + poll.title)
                 .setFooter({ text: 'Encuesta cancelada por administración' })
                 .setTimestamp();
             await message.reactions.removeAll().catch(() => {});
@@ -454,9 +568,8 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
             await interaction.editReply({ content: 'La encuesta ya se está finalizando o ha dejado de estar activa.' });
             return true;
         }
-
         try {
-            await publishPollResults(interaction.guild, poll, activePollsCol, `manualmente por ${interaction.user.tag}`);
+            await publishPollResults(interaction.guild, poll, activePollsCol, 'manualmente por ' + interaction.user.tag);
             await interaction.editReply({ content: '✅ Encuesta finalizada y resultados publicados.' });
         } catch (error) {
             await activePollsCol.updateOne({ _id: poll._id }, { $unset: { closing: '', closingAt: '' } });
@@ -466,34 +579,41 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
         return true;
     }
 
-    const title = interaction.fields.getTextInputValue('edit_title').trim();
+    // Envío del formulario de contenido: los campos vienen precargados.
+    await interaction.deferReply({ ephemeral: true });
+    const title = interaction.fields.getTextInputValue('edit_title').trim() || poll.title;
     const description = interaction.fields.getTextInputValue('edit_desc').trim();
-    const lines = interaction.fields.getTextInputValue('edit_options').split('\n').map((line: string) => line.trim()).filter(Boolean);
-    if (!title || lines.length < 2) {
-        await interaction.reply({ content: 'Debes indicar un título y al menos dos opciones.', ephemeral: true });
-        return true;
-    }
-    const options = lines.map((raw: string) => {
-        const match = raw.match(/^(\p{Extended_Pictographic}|\p{Emoji_Component}|\p{Symbol})+/u);
-        const emoji = match ? match[0] : '📌';
-        return { raw, emoji, text: raw.replace(emoji, '').trim() };
-    });
-    const uniqueEmojis = new Set(options.map((o: any) => o.emoji));
-    if (uniqueEmojis.size !== options.length) {
-        await interaction.reply({ content: 'Cada opción debe tener un emoji distinto para conservar correctamente los votos.', ephemeral: true });
-        return true;
+    const optionsRaw = interaction.fields.getTextInputValue('edit_options').trim();
+    const uploadedImage = interaction.fields.getUploadedFiles('edit_image', false)?.first();
+
+    let options = poll.options || [];
+    if (optionsRaw) {
+        const lines = optionsRaw.split('\n').map((line: string) => line.trim()).filter(Boolean);
+        if (lines.length < 2) {
+            await interaction.editReply({ content: '❌ Debes mantener al menos dos opciones de respuesta.' });
+            return true;
+        }
+        options = lines.map((raw: string) => {
+            const emojiMatch = raw.match(/^(\p{Extended_Pictographic}|\p{Emoji_Component}|\p{Symbol})+/u);
+            const emoji = emojiMatch ? emojiMatch[0] : '📌';
+            return { raw, emoji, text: raw.replace(emoji, '').trim() };
+        });
+        const uniqueEmojis = new Set(options.map((o: any) => o.emoji));
+        if (uniqueEmojis.size !== options.length) {
+            await interaction.editReply({ content: '❌ Cada opción debe tener un emoji distinto para conservar correctamente los votos.' });
+            return true;
+        }
     }
 
-    const channel = await interaction.guild.channels.fetch(poll.publishChannelId).catch(() => null);
-    const message = channel?.isTextBased() ? await channel.messages.fetch(messageId).catch(() => null) : null;
+    const message = await getOriginalMessage();
     if (!message) {
-        await interaction.reply({ content: 'No encuentro el mensaje original de la encuesta.', ephemeral: true });
+        await interaction.editReply({ content: '❌ No encuentro el mensaje original de la encuesta.' });
         return true;
     }
 
-    const oldEmojis = new Set(poll.options.map((o: any) => o.emoji));
+    const oldEmojis = new Set((poll.options || []).map((o: any) => o.emoji));
     const newEmojis = new Set(options.map((o: any) => o.emoji));
-    for (const oldOption of poll.options) {
+    for (const oldOption of poll.options || []) {
         if (!newEmojis.has(oldOption.emoji)) {
             const reaction = message.reactions.cache.find((r: any) =>
                 r.emoji.toString() === oldOption.emoji || r.emoji.name === oldOption.emoji
@@ -501,34 +621,31 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
             if (reaction) {
                 const voters = await reaction.users.fetch().catch(() => null);
                 if (voters) {
-                    for (const voterId of voters.keys()) {
-                        await reaction.users.remove(voterId).catch(() => {});
-                    }
+                    for (const voterId of voters.keys()) await reaction.users.remove(voterId).catch(() => {});
                 }
             }
         }
     }
     for (const option of options) {
-        if (!oldEmojis.has(option.emoji)) await message.react(option.emoji).catch((err: any) => console.error('No se pudo añadir reacción de nueva opción:', err));
+        if (!oldEmojis.has(option.emoji)) {
+            await message.react(option.emoji).catch((err: any) => console.error('No se pudo añadir reacción de nueva opción:', err));
+        }
     }
 
+    const imageUrl = uploadedImage?.contentType?.startsWith('image/')
+        ? uploadedImage.url
+        : (poll.imageUrl || message.embeds[0]?.image?.url || null);
+    const updatedPoll = { ...poll, title, description, options, imageUrl };
+    const updatedEmbed = buildPollEmbed(updatedPoll);
+    if (imageUrl) updatedEmbed.setImage(imageUrl);
     await activePollsCol.updateOne(
         { _id: poll._id, closed: { $ne: true } },
-        { $set: { title, description, options, updatedAt: new Date() } }
+        { $set: { title, description, options, imageUrl, updatedAt: new Date() } }
     );
-    const updatedPoll = { ...poll, title, description, options };
-    const controls = new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder().setCustomId(`encuesta_edit:${messageId}`).setLabel('Modificar encuesta').setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId(`encuesta_cancel:${messageId}`).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger),
-        new ButtonBuilder().setCustomId(`encuesta_finish:${messageId}`).setLabel('Finalizar encuesta').setStyle(ButtonStyle.Success)
-    );
-    const updatedEmbed = buildPollEmbed(updatedPoll);
-    if (message.embeds[0]?.image?.url) updatedEmbed.setImage(message.embeds[0].image.url);
-    await message.edit({ embeds: [updatedEmbed], components: [controls] });
-    await interaction.reply({ content: '✅ Encuesta modificada. Los votos de las opciones que siguen existiendo se conservan; las opciones eliminadas dejan de contar.', ephemeral: true });
+    await message.edit({ embeds: [updatedEmbed], components: [buildControls()] });
+    await interaction.editReply({ content: '✅ Encuesta modificada. Se han conservado los votos de las opciones que mantienen su emoji; las opciones nuevas empiezan sin votos.' });
     return true;
 }
-
 // 5. Maneja las reacciones de los usuarios y envía aviso al canal de avisos seleccionado
 export async function handleEncuestaReactionAdd(reaction: any, user: any) {
     try {
