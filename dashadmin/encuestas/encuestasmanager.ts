@@ -463,7 +463,6 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
     }
     if ((manageSelect || editMatch) && (poll.closed || poll.cancelled)) {
         const status = poll.cancelled ? 'cancelada' : 'finalizada';
-        const channel = await interaction.guild?.channels.fetch(poll.publishChannelId).catch(() => null);
         await interaction.reply({ content: `ℹ️ **${poll.title}** está ${status}. Se publicó en <#${poll.publishChannelId}>. El registro se conserva en la base de datos, pero ya no se puede editar.`, ephemeral: true });
         return true;
     }
