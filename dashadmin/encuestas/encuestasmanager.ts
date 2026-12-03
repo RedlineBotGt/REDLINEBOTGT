@@ -394,7 +394,7 @@ async function publishPollResults(guild: any, poll: any, activePollsCol: any, cl
     await message.reactions.removeAll().catch(() => {});
     await message.edit({ embeds: [closedEmbed], components: [] }).catch(() => {});
 
-    if (logChannel && logChannel.isTextBased() && 'send' in logChannel) {
+    if (logChannel && logChannel.id !== publishChannel.id && logChannel.isTextBased() && 'send' in logChannel) {
         const logEmbed = new EmbedBuilder()
             .setColor(0xFF5500)
             .setTitle('🔴 Encuesta Finalizada')
