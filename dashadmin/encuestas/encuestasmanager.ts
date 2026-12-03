@@ -27,6 +27,47 @@ const handledPollSubmissions = new Set<string>();
 export async function handleEncuestaStart(interaction: ButtonInteraction): Promise<boolean> {
     if (interaction.customId !== 'dash_btn_encuesta_create') return false;
 
+    const actions = new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder().setCustomId('encuesta_flow_create').setLabel('Crear encuesta').setStyle(ButtonStyle.Success).setEmoji('➕'),
+        new ButtonBuilder().setCustomId('encuesta_flow_manage').setLabel('Editar / Gestionar').setStyle(ButtonStyle.Primary).setEmoji('📂')
+    );
+    await interaction.reply({
+        content: '📊 **Gestión de encuestas**\n¿Qué quieres hacer?',
+        components: [actions],
+        ephemeral: true
+    });
+    return true;
+}
+
+export async function handleEncuestaFlow(interaction: ButtonInteraction): Promise<boolean> {
+    if (interaction.customId === 'encuesta_flow_manage') {
+        const { activePollsCol } = await getCollections();
+        const polls = await activePollsCol.find({ guildId: interaction.guildId }).sort({ createdAt: -1 }).limit(25).toArray();
+        if (!polls.length) {
+            await interaction.update({ content: '📂 Todavía no hay encuestas guardadas en la base de datos.', components: [] });
+            return true;
+        }
+        const select = new StringSelectMenuBuilder()
+            .setCustomId('encuesta_manage_select')
+            .setPlaceholder('Selecciona una encuesta para gestionarla...');
+        for (const poll of polls) {
+            const channel = await interaction.guild?.channels.fetch(poll.publishChannelId).catch(() => null);
+            const channelName = channel?.name || 'canal no disponible';
+            const status = poll.cancelled ? 'Cancelada' : poll.closed ? 'Finalizada' : 'Activa';
+            select.addOptions({
+                label: (poll.title || 'Encuesta sin título').slice(0, 100),
+                description: ('#' + channelName + ' · ' + status).slice(0, 100),
+                value: poll.messageId
+            });
+        }
+        await interaction.update({
+            content: '📂 **Encuestas guardadas**\nCada opción muestra el canal donde se publicó. Selecciona una para ver sus opciones de gestión.',
+            components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)]
+        });
+        return true;
+    }
+    if (interaction.customId !== 'encuesta_flow_create') return false;
+
     const selectPublishChannel = new ChannelSelectMenuBuilder()
         .setCustomId('encuesta_pre_publish_channel')
         .setPlaceholder('Canal destino de la encuesta...')
@@ -393,6 +434,7 @@ async function publishPollResults(guild: any, poll: any, activePollsCol: any, cl
 }
 
 export async function handlePollManagement(interaction: any): Promise<boolean> {
+    const manageSelect = interaction.customId === 'encuesta_manage_select';
     const editMatch = /^encuesta_edit:(.+)$/.exec(interaction.customId || '');
     const cancelMatch = /^encuesta_cancel:(.+)$/.exec(interaction.customId || '');
     const finishMatch = /^encuesta_finish:(.+)$/.exec(interaction.customId || '');
@@ -402,7 +444,7 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
     const roleMatch = /^encuesta_edit_role:(.+)$/.exec(interaction.customId || '');
     const durationMatch = /^encuesta_edit_duration:(.+)$/.exec(interaction.customId || '');
     const removeImageMatch = /^encuesta_edit_image_remove:(.+)$/.exec(interaction.customId || '');
-    if (!editMatch && !cancelMatch && !finishMatch && !modalMatch && !contentMatch &&
+    if (!manageSelect && !editMatch && !cancelMatch && !finishMatch && !modalMatch && !contentMatch &&
         !avisoMatch && !roleMatch && !durationMatch && !removeImageMatch) return false;
 
     if (!canManagePoll(interaction)) {
@@ -412,10 +454,20 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
 
     const match = editMatch || cancelMatch || finishMatch || modalMatch || contentMatch ||
         avisoMatch || roleMatch || durationMatch || removeImageMatch;
-    const messageId = match![1];
+    const messageId = manageSelect ? interaction.values[0] : match![1];
     const { activePollsCol } = await getCollections();
     const poll = await activePollsCol.findOne({ messageId });
-    if (!poll || poll.closed || poll.cancelled) {
+    if (!poll) {
+        await interaction.reply({ content: 'No se encontró esa encuesta en la base de datos.', ephemeral: true });
+        return true;
+    }
+    if ((manageSelect || editMatch) && (poll.closed || poll.cancelled)) {
+        const status = poll.cancelled ? 'cancelada' : 'finalizada';
+        const channel = await interaction.guild?.channels.fetch(poll.publishChannelId).catch(() => null);
+        await interaction.reply({ content: `ℹ️ **${poll.title}** está ${status}. Se publicó en <#${poll.publishChannelId}>. El registro se conserva en la base de datos, pero ya no se puede editar.`, ephemeral: true });
+        return true;
+    }
+    if (poll.closed || poll.cancelled) {
         await interaction.reply({ content: 'Esta encuesta ya no está activa.', ephemeral: true });
         return true;
     }
@@ -433,7 +485,7 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
         new ButtonBuilder().setCustomId('encuesta_finish:' + messageId).setLabel('Finalizar encuesta').setStyle(ButtonStyle.Success)
     );
 
-    if (editMatch) {
+    if (editMatch || manageSelect) {
         const avisoSelect = new ChannelSelectMenuBuilder()
             .setCustomId('encuesta_edit_aviso:' + messageId)
             .setPlaceholder('Cambiar canal de avisos...')
