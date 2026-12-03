@@ -12,7 +12,7 @@ import {
 export async function handleEncuestaInteractions(interaction: any): Promise<boolean> {
     try {
         // Gestión de encuestas ya publicadas (modificar/cancelar).
-        if (interaction.isButton() || interaction.isModalSubmit()) {
+        if (interaction.isButton() || interaction.isModalSubmit() || interaction.isChannelSelectMenu() || interaction.isRoleSelectMenu() || interaction.isStringSelectMenu()) {
             const handledManagement = await handlePollManagement(interaction);
             if (handledManagement) return true;
         }
