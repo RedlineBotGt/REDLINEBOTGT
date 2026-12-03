@@ -1,5 +1,5 @@
 // Dashadmin/draft/draftinteractions.ts
-import { Interaction } from 'discord.js';
+import { Interaction, ActionRowBuilder, ChannelSelectMenuBuilder, ChannelType, PermissionFlagsBits, MessageFlags } from 'discord.js';
 import { 
     handleDraftChannelSelect, 
     handleDraftOpenModalButton, 
@@ -11,6 +11,28 @@ import {
  */
 export async function handleDraftInteractions(interaction: Interaction): Promise<boolean> {
     try {
+        // Botón Draft del panel de administración: inicia el mismo flujo que /draft
+        if (interaction.isButton() && interaction.customId === 'dash_btn_draft') {
+            if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+                await interaction.reply({ content: '❌ Solo los administradores pueden iniciar el draft.', flags: [MessageFlags.Ephemeral] });
+                return true;
+            }
+
+            const channelSelectRow = new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
+                new ChannelSelectMenuBuilder()
+                    .setCustomId('draft_select_channel')
+                    .setPlaceholder('📂 Selecciona el canal público para el Draft')
+                    .addChannelTypes(ChannelType.GuildText)
+            );
+
+            await interaction.reply({
+                content: '🏁 **Sistema de Draft:** Selecciona el canal de texto donde se publicará el panel oficial del draft:',
+                components: [channelSelectRow],
+                flags: [MessageFlags.Ephemeral]
+            });
+            return true;
+        }
+
         // 1. Selección del canal público desde el comando /draft
         if (interaction.isChannelSelectMenu() && interaction.customId === 'draft_select_channel') {
             return await handleDraftChannelSelect(interaction);
