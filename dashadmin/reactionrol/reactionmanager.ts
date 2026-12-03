@@ -536,7 +536,7 @@ export async function handleRrContentSubmit(
                     : await buildModalImageAttachments(Array.from(previousMessage.attachments.values()));
                 message = await targetChannel.send({
                     content: finalMessageText, components: [actionRow], files: filesToMove,
-                    allowedMentions: { roles: [mentionRole.id], parse: [] }
+                    allowedMentions: { roles: mentionRole ? [mentionRole.id] : [], parse: [] }
                 });
                 await previousMessage.delete();
             }
@@ -556,7 +556,7 @@ export async function handleRrContentSubmit(
             await col.insertOne({
                 guildId: guild.id, channelId: targetChannel.id, channelName: targetChannel.name,
                 messageId: message.id, buttonId: customButtonId, roleId: role.id, roleName: role.name,
-                mentionRoleId: mentionRole.id, mentionRoleName: mentionRole.name,
+                mentionRoleId: mentionRole?.id || null, mentionRoleName: mentionRole?.name || null,
                 content: finalMessageText, createdAt: new Date()
             });
         }
