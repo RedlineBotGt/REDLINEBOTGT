@@ -46,7 +46,8 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     // Fila 3: Crear Sorteo y Crear Botón
     const row3 = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder().setCustomId('dash_btn_sorteo_create').setLabel('Crear Sorteo').setStyle(ButtonStyle.Success).setEmoji('🎁'),
-        new ButtonBuilder().setCustomId('dash_btn_crear_boton').setLabel('Crear Botón').setStyle(ButtonStyle.Primary).setEmoji('🎟️')
+        new ButtonBuilder().setCustomId('dash_btn_crear_boton').setLabel('Crear Botón').setStyle(ButtonStyle.Primary).setEmoji('🎟️'),
+        new ButtonBuilder().setCustomId('dash_btn_draft').setLabel('Draft').setStyle(ButtonStyle.Primary).setEmoji('🏁')
     );
 
     // Fila 4: Editar Reporte y Editar Defensa
