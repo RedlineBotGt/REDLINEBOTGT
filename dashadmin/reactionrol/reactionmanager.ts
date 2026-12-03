@@ -17,7 +17,8 @@ import {
     ChannelSelectMenuInteraction,
     RoleSelectMenuInteraction,
     ModalSubmitInteraction,
-    MessageFlags
+    MessageFlags,
+    EmbedBuilder
 } from 'discord.js';
 
 import { getReactionCollection } from './reactionstorage';
@@ -161,9 +162,24 @@ export async function handleRrChannelSelect(
 
     const isEditChannel = interaction.customId.startsWith('rr_edit_channel_');
     const isAvisoChannel = interaction.customId === 'rr_step_aviso_channel';
-    if (interaction.customId !== 'rr_step_channel' && !isEditChannel && !isAvisoChannel) return false;
+    const isEditAvisoChannel = interaction.customId.startsWith('rr_edit_aviso_');
+    if (interaction.customId !== 'rr_step_channel' && !isEditChannel && !isAvisoChannel && !isEditAvisoChannel) return false;
 
     const channelId = interaction.values[0];
+
+    if (isEditAvisoChannel) {
+        const messageId = interaction.customId.replace('rr_edit_aviso_', '');
+        const col = await getReactionCollection();
+        const config = await col.findOne({ guildId: interaction.guildId, messageId });
+        const channel = await interaction.guild?.channels.fetch(channelId);
+        if (!config || !channel?.isTextBased() || !('send' in channel)) {
+            await interaction.update({ content: '❌ No se encontró el Reaction Role o el canal no es válido.', components: [] });
+            return true;
+        }
+        await col.updateOne({ guildId: interaction.guildId, messageId }, { $set: { avisoChannelId: channel.id, avisoChannelName: channel.name, updatedAt: new Date() } });
+        await interaction.update({ content: '✅ Canal de avisos actualizado. El resto de la configuración se mantiene.', components: [] });
+        return true;
+    }
 
     if (isAvisoChannel) {
         const session = rrSessions.get(interaction.user.id);
@@ -263,18 +279,17 @@ export async function handleRrRoleSelect(
     interaction: RoleSelectMenuInteraction
 ): Promise<boolean> {
 
-    const isEditAviso = interaction.customId.startsWith('rr_edit_aviso_');
     const isEditDelivery = interaction.customId.startsWith('rr_edit_role_');
     const isEditMention = interaction.customId.startsWith('rr_edit_mention_');
     const isMentionRoleSelect = interaction.customId.startsWith('rr_step_mention_role_');
     const isDeliveryRoleSelect = interaction.customId.startsWith('rr_step_role_');
 
-    if (!isMentionRoleSelect && !isDeliveryRoleSelect && !isEditDelivery && !isEditMention && !isEditAviso) return false;
+    if (!isMentionRoleSelect && !isDeliveryRoleSelect && !isEditDelivery && !isEditMention) return false;
 
     const roleId = interaction.values[0];
 
     if (isEditDelivery || isEditMention) {
-        const messageId = interaction.customId.replace(isEditDelivery ? 'rr_edit_role_' : isEditMention ? 'rr_edit_mention_' : 'rr_edit_aviso_', '');
+        const messageId = interaction.customId.replace(isEditDelivery ? 'rr_edit_role_' : 'rr_edit_mention_', '');
         const col = await getReactionCollection();
         const config = await col.findOne({ guildId: interaction.guildId, messageId });
         if (!config) {
@@ -288,17 +303,6 @@ export async function handleRrRoleSelect(
             : null;
         if (!message) {
             await interaction.update({ content: '❌ No se encontró el mensaje original.', components: [] });
-            return true;
-        }
-
-        if (isEditAviso) {
-            const avisoChannel = await guild?.channels.fetch(roleId);
-            if (!avisoChannel?.isTextBased() || !('send' in avisoChannel)) {
-                await interaction.update({ content: '❌ El canal de avisos seleccionado no es válido.', components: [] });
-                return true;
-            }
-            await col.updateOne({ guildId: interaction.guildId, messageId }, { $set: { avisoChannelId: avisoChannel.id, avisoChannelName: avisoChannel.name, updatedAt: new Date() } });
-            await interaction.update({ content: '✅ Canal de avisos actualizado. El resto de la configuración se mantiene.', components: [] });
             return true;
         }
 
@@ -562,6 +566,7 @@ export async function handleRrContentSubmit(
                 buttonId: customButtonId, roleId: role.id, roleName: role.name,
                 mentionRoleId: mentionRole?.id || null, mentionRoleName: mentionRole?.name || null,
                 avisoChannelId: avisoChannelId || existingConfig.avisoChannelId || null,
+                avisoChannelName: avisoChannel?.name || existingConfig.avisoChannelName || null,
                 content: finalMessageText, updatedAt: new Date()
             }});
             rrEditSessions.delete(interaction.user.id);
@@ -575,6 +580,7 @@ export async function handleRrContentSubmit(
                 messageId: message.id, buttonId: customButtonId, roleId: role.id, roleName: role.name,
                 mentionRoleId: mentionRole?.id || null, mentionRoleName: mentionRole?.name || null,
                 avisoChannelId,
+                avisoChannelName: avisoChannel?.name || null,
                 content: finalMessageText, createdAt: new Date()
             });
         }
@@ -860,7 +866,7 @@ export async function handleRrRoleAction(
             const avisoChannel = await guild.channels.fetch(config.avisoChannelId).catch(() => null);
             if (avisoChannel?.isTextBased() && 'send' in avisoChannel) {
                 await avisoChannel.send({
-                    embeds: [new (require('discord.js').EmbedBuilder)()
+                    embeds: [new EmbedBuilder()
                         .setColor(action === 'asignado' ? 0x00AA00 : 0xCC3333)
                         .setTitle(action === 'asignado' ? '🎭 Rol asignado' : '🎭 Rol retirado')
                         .setDescription(`**Piloto:** <@${interaction.user.id}>\n**Rol:** <@&${config.roleId}>\n**Panel:** <#${config.channelId}>`)
