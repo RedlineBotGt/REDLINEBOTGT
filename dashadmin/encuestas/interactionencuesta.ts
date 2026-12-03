@@ -1,5 +1,6 @@
 import { 
-    handleEncuestaStart, 
+    handleEncuestaStart,
+    handleEncuestaFlow,
     handleEncuestaPreSelections, 
     handleEncuestaOpenModalButton, 
     handleEncuestaFinalSubmit,
@@ -16,9 +17,10 @@ export async function handleEncuestaInteractions(interaction: any): Promise<bool
             const handledManagement = await handlePollManagement(interaction);
             if (handledManagement) return true;
         }
-        // 1. Botón inicial del panel para crear encuesta
-        if (interaction.isButton() && interaction.customId === 'dash_btn_encuesta_create') {
-            return await handleEncuestaStart(interaction);
+        // 1. Entrada al menú de encuestas y opciones Crear / Gestionar
+        if (interaction.isButton()) {
+            if (await handleEncuestaStart(interaction)) return true;
+            if (await handleEncuestaFlow(interaction)) return true;
         }
 
         // 2. Menús desplegables previos (canales, duración, etc.)
