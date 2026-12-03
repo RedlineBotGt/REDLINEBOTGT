@@ -88,7 +88,7 @@ export async function handleRrStartCreate(
         .addComponents(channelSelect);
 
     await interaction.update({
-        content: '📋 **Paso 1/4:** Selecciona el canal de texto donde irá publicado el mensaje.',
+        content: '📋 **Paso 1/5:** Selecciona el canal de texto donde irá publicado el mensaje.',
         components: [row]
     });
 
@@ -264,7 +264,7 @@ export async function handleRrChannelSelect(
         .addComponents(roleSelect);
 
     await interaction.update({
-        content: '📋 **Paso 2/4:** Selecciona el rol que se asignará al pulsar el botón.',
+        content: '📋 **Paso 2/5:** Selecciona el rol que se asignará al pulsar el botón.',
         components: [row]
     });
 
@@ -372,7 +372,7 @@ export async function handleRrRoleSelect(
             .addComponents(mentionRoleSelect);
 
         await interaction.update({
-            content: '📋 **Paso 3/4:** Selecciona el rol que se mencionará en el mensaje.',
+            content: '📋 **Paso 3/5:** Selecciona el rol que se mencionará en el mensaje.',
             components: [row]
         });
         return true;
