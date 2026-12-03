@@ -624,8 +624,9 @@ export async function handleRrExistingSelect(
 export async function handleRrManageAction(interaction: ButtonInteraction): Promise<boolean> {
     const contentEditMatch = /^rr_edit_content_(.+)$/.exec(interaction.customId);
     const imageRemoveMatch = /^rr_edit_image_remove_(.+)$/.exec(interaction.customId);
-    if (contentEditMatch || imageRemoveMatch) {
-        const messageId = (contentEditMatch || imageRemoveMatch)![1];
+    const emojiRemoveMatch = /^rr_edit_emoji_remove_(.+)$/.exec(interaction.customId);
+    if (contentEditMatch || imageRemoveMatch || emojiRemoveMatch) {
+        const messageId = (contentEditMatch || imageRemoveMatch || emojiRemoveMatch)![1];
         const col = await getReactionCollection();
         const config = await col.findOne({ guildId: interaction.guildId, messageId });
         if (!config) {
@@ -643,6 +644,16 @@ export async function handleRrManageAction(interaction: ButtonInteraction): Prom
         if (imageRemoveMatch) {
             await message.edit({ attachments: [] });
             await interaction.update({ content: '✅ Imagen eliminada. El resto de la configuración se mantiene.', components: [] });
+            return true;
+        }
+        if (emojiRemoveMatch) {
+            const oldButton = message.components?.[0]?.components?.[0];
+            const button = new ButtonBuilder()
+                .setCustomId(config.buttonId || oldButton?.customId)
+                .setLabel(oldButton?.label || 'GTCUP3')
+                .setStyle(ButtonStyle.Primary);
+            await message.edit({ components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button)] });
+            await interaction.update({ content: '✅ Emoji eliminado. El resto de la configuración se mantiene.', components: [] });
             return true;
         }
         const oldButton = message.components?.[0]?.components?.[0];
@@ -719,7 +730,8 @@ export async function handleRrManageAction(interaction: ButtonInteraction): Prom
         .setMaxValues(1);
     const editButtons = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder().setCustomId('rr_edit_content_' + messageId).setLabel('Editar texto, emoji e imagen').setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId('rr_edit_image_remove_' + messageId).setLabel('Quitar imagen').setStyle(ButtonStyle.Secondary)
+        new ButtonBuilder().setCustomId('rr_edit_image_remove_' + messageId).setLabel('Quitar imagen').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId('rr_edit_emoji_remove_' + messageId).setLabel('Quitar emoji').setStyle(ButtonStyle.Secondary)
     );
     await interaction.update({
         content: '✏️ **Editar Reaction Role**\\nPuedes modificar cada campo por separado. Los campos que no cambies se conservarán. Si cambias el canal, el mensaje se trasladará y el anterior se eliminará.',
