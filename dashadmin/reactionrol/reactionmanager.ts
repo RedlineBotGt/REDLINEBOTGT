@@ -293,8 +293,7 @@ export async function handleRrRoleSelect(
         if (oldMentionId) updatedContent = updatedContent.replace(new RegExp('<@&' + oldMentionId + '>', 'g'), newMentionRole ? '<@&' + newMentionRole.id + '>' : '@' + oldMentionName);
         if (newMentionRole) {
             const escaped = newMentionRole.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            /[.*+?^${}()|[\]\\]/g,
-            '\\$&'
+        }
         await message.edit({
             content: updatedContent,
             allowedMentions: { parse: [], roles: newMentionRole ? [newMentionRole.id] : [] }
