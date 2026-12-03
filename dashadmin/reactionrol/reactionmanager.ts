@@ -165,18 +165,47 @@ export async function handleRrChannelSelect(
 
     if (isEditChannel) {
         const messageId = interaction.customId.replace('rr_edit_channel_', '');
-        const edit = rrEditSessions.get(interaction.user.id);
-        if (!edit || edit.messageId !== messageId) {
-            await interaction.update({ content: '⚠️ La sesión de edición ha caducado. Vuelve a abrir Gestionar.', components: [] });
+        const col = await getReactionCollection();
+        const config = await col.findOne({ guildId: interaction.guildId, messageId });
+        if (!config) {
+            await interaction.update({ content: '⚠️ No se encontró el Reaction Role.', components: [] });
             return true;
         }
-        const roleSelect = new RoleSelectMenuBuilder()
-            .setCustomId(`rr_edit_role_${messageId}_${channelId}`)
-            .setPlaceholder('Selecciona el rol que se entregará');
-        await interaction.update({
-            content: '✏️ **Editar Reaction Role · Paso 2/4:** Selecciona el rol que se entregará.',
-            components: [new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(roleSelect)]
+        const guild = interaction.guild;
+        const oldChannel = await guild?.channels.fetch(config.channelId);
+        const newChannel = await guild?.channels.fetch(channelId);
+        if (!newChannel?.isTextBased() || !('send' in newChannel)) {
+            await interaction.update({ content: '❌ El canal seleccionado no es válido.', components: [] });
+            return true;
+        }
+        if (oldChannel?.id === newChannel.id) {
+            await interaction.update({ content: 'ℹ️ El Reaction Role ya está en ese canal. No se ha cambiado nada.', components: [] });
+            return true;
+        }
+        let oldMessage: any = null;
+        if (oldChannel?.isTextBased() && 'messages' in oldChannel) {
+            oldMessage = await oldChannel.messages.fetch(messageId).catch(() => null);
+        }
+        if (!oldMessage) {
+            await interaction.update({ content: '❌ No se encontró el mensaje original; no se ha modificado la configuración.', components: [] });
+            return true;
+        }
+        const files = await buildModalImageAttachments(Array.from(oldMessage.attachments.values()));
+        const moved = await newChannel.send({
+            content: oldMessage.content,
+            components: oldMessage.components,
+            files,
+            allowedMentions: { parse: [], roles: config.mentionRoleId ? [config.mentionRoleId] : [] }
         });
+        await col.updateOne({ guildId: interaction.guildId, messageId }, { $set: {
+            channelId: newChannel.id,
+            channelName: newChannel.name,
+            messageId: moved.id,
+            updatedAt: new Date()
+        }});
+        await oldMessage.delete().catch(() => {});
+        rrEditSessions.delete(interaction.user.id);
+        await interaction.update({ content: '✅ Reaction Role trasladado a <#' + newChannel.id + '>. La configuración y el botón se han conservado.', components: [] });
         return true;
     }
 
@@ -216,28 +245,8 @@ export async function handleRrRoleSelect(
 
     const roleId = interaction.values[0];
 
-    if (isEditDelivery) {
-        const parts = interaction.customId.replace('rr_edit_role_', '').split('_');
-        const messageId = parts[0];
-        const channelId = parts[1];
-        const edit = rrEditSessions.get(interaction.user.id);
-        if (!edit || edit.messageId !== messageId) {
-            await interaction.update({ content: '⚠️ La sesión de edición ha caducado. Vuelve a abrir Gestionar.', components: [] });
-            return true;
-        }
-        const mentionSelect = new RoleSelectMenuBuilder()
-            .setCustomId(`rr_edit_mention_${messageId}_${channelId}_${roleId}`)
-            .setPlaceholder('Selecciona el rol que se mencionará en el texto');
-        await interaction.update({
-            content: '✏️ **Editar Reaction Role · Paso 3/4:** Selecciona el rol que se mencionará.',
-            components: [new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(mentionSelect)]
-        });
-        return true;
-    }
-
-    if (isEditMention) {
-        const parts = interaction.customId.replace('rr_edit_mention_', '').split('_');
-        const [messageId, channelId, deliveryRoleId] = parts;
+    if (isEditDelivery || isEditMention) {
+        const messageId = interaction.customId.replace(isEditDelivery ? 'rr_edit_role_' : 'rr_edit_mention_', '');
         const col = await getReactionCollection();
         const config = await col.findOne({ guildId: interaction.guildId, messageId });
         if (!config) {
@@ -245,38 +254,65 @@ export async function handleRrRoleSelect(
             return true;
         }
         const guild = interaction.guild;
-        const oldChannel = await guild?.channels.fetch(config.channelId);
-        let oldMessage: any = null;
-        if (oldChannel?.isTextBased() && 'messages' in oldChannel) {
-            try { oldMessage = await oldChannel.messages.fetch(messageId); } catch {}
+        const channel = await guild?.channels.fetch(config.channelId);
+        const message = channel?.isTextBased() && 'messages' in channel
+            ? await channel.messages.fetch(messageId).catch(() => null)
+            : null;
+        if (!message) {
+            await interaction.update({ content: '❌ No se encontró el mensaje original.', components: [] });
+            return true;
         }
-        const oldButton = oldMessage?.components?.[0]?.components?.[0];
-        const oldEmoji = oldButton?.emoji?.id
-            ? `<:${oldButton.emoji.name}:${oldButton.emoji.id}>`
-            : (oldButton?.emoji?.name || '');
-        const oldMentionToken = config.mentionRoleId ? new RegExp(`<@&${config.mentionRoleId}>`, 'g') : null;
-        const editableText = oldMentionToken && config.mentionRoleName
-            ? config.content.replace(oldMentionToken, `@${config.mentionRoleName}`)
-            : config.content;
-        const modal = new ModalBuilder()
-            .setCustomId(`rr_edit_modal_${messageId}_${channelId}_${deliveryRoleId}_${roleId}`)
-            .setTitle('Editar Reaction Role');
-        const contentInput = new TextInputBuilder()
-            .setCustomId('rr_input_content').setStyle(TextInputStyle.Paragraph)
-            .setValue(editableText.slice(0, 2000)).setRequired(true);
-        const emojiInput = new TextInputBuilder()
-            .setCustomId('rr_input_emoji').setStyle(TextInputStyle.Short)
-            .setValue(oldEmoji.slice(0, 100)).setRequired(false);
-        const imageUpload = new FileUploadBuilder()
-            .setCustomId('rr_input_image').setMinValues(0).setMaxValues(1).setRequired(false);
-        modal.addLabelComponents(
-            new LabelBuilder().setLabel('Texto del mensaje').setTextInputComponent(contentInput),
-            new LabelBuilder().setLabel('Icono / Emoji del botón').setTextInputComponent(emojiInput),
-            new LabelBuilder().setLabel('Imagen (opcional)').setDescription('Si subes una imagen nueva, sustituirá a la actual. Si no, se conserva.').setFileUploadComponent(imageUpload)
-        );
-        await interaction.showModal(modal);
+
+        if (isEditDelivery) {
+            const newRole = await guild?.roles.fetch(roleId);
+            if (!newRole) {
+                await interaction.update({ content: '❌ No se encontró el rol seleccionado.', components: [] });
+                return true;
+            }
+            const oldButton = message.components?.[0]?.components?.[0];
+            const buttonId = config.buttonId || oldButton?.customId;
+            const button = new ButtonBuilder()
+                .setCustomId(buttonId)
+                .setLabel(oldButton?.label || 'GTCUP3')
+                .setStyle(ButtonStyle.Primary);
+            if (oldButton?.emoji) button.setEmoji(oldButton.emoji);
+            await message.edit({ components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button)] });
+            await col.updateOne({ guildId: interaction.guildId, messageId }, { $set: {
+                roleId: newRole.id, roleName: newRole.name, updatedAt: new Date()
+            }});
+            await interaction.update({ content: '✅ Rol que se entrega actualizado. El resto de la configuración no ha cambiado.', components: [] });
+            return true;
+        }
+
+        const newMentionRole = interaction.values?.[0]
+            ? await guild?.roles.fetch(interaction.values[0])
+            : null;
+        const oldMentionId = config.mentionRoleId;
+        const oldMentionName = config.mentionRoleName || 'rol';
+        let updatedContent = config.content || message.content || '';
+        if (oldMentionId) updatedContent = updatedContent.replace(new RegExp('<@&' + oldMentionId + '>', 'g'), newMentionRole ? '<@&' + newMentionRole.id + '>' : '@' + oldMentionName);
+        if (newMentionRole) {
+            const escaped = newMentionRole.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            updatedContent = updatedContent.replace(new RegExp('@' + escaped + '(?![\\w-])', 'gi'), '<@&' + newMentionRole.id + '>');
+        }
+        await message.edit({
+            content: updatedContent,
+            allowedMentions: { parse: [], roles: newMentionRole ? [newMentionRole.id] : [] }
+        });
+        await col.updateOne({ guildId: interaction.guildId, messageId }, { $set: {
+            mentionRoleId: newMentionRole?.id || null,
+            mentionRoleName: newMentionRole?.name || null,
+            content: updatedContent,
+            updatedAt: new Date()
+        }});
+        await interaction.update({ content: newMentionRole
+            ? '✅ Rol que se menciona actualizado. Los demás campos se mantienen.'
+            : '✅ Se ha quitado el rol mencionado. Los demás campos se mantienen.',
+            components: []
+        });
         return true;
     }
+
     const session = rrSessions.get(interaction.user.id) || {};
 
     if (isDeliveryRoleSelect) {
@@ -369,17 +405,21 @@ export async function handleRrContentSubmit(
         .split('_');
 
     const messageId = isEditModal ? parts[0] : undefined;
-    const channelId = isEditModal ? parts[1] : parts[0];
-    const roleId = isEditModal ? parts[2] : parts[1];
-    const mentionRoleId = isEditModal ? parts[3] : parts[2];
+    const col = await getReactionCollection();
+    const existingConfig = isEditModal
+        ? await col.findOne({ guildId: interaction.guildId, messageId })
+        : null;
+    if (isEditModal && !existingConfig) {
+        await interaction.reply({ content: '⚠️ Ese Reaction Role ya no existe.', flags: [MessageFlags.Ephemeral] });
+        return true;
+    }
+    const channelId = isEditModal ? existingConfig.channelId : parts[0];
+    const roleId = isEditModal ? existingConfig.roleId : parts[1];
+    const mentionRoleId = isEditModal ? existingConfig.mentionRoleId : parts[2];
 
-    const messageText = interaction.fields.getTextInputValue(
-        'rr_input_content'
-    );
-
-    const emoji = interaction.fields.getTextInputValue(
-        'rr_input_emoji'
-    ).trim();
+    const submittedText = interaction.fields.getTextInputValue('rr_input_content').trim();
+    const messageText = isEditModal && !submittedText ? existingConfig.content : submittedText;
+    const emoji = interaction.fields.getTextInputValue('rr_input_emoji').trim();
 
     const uploadedImages = Array.from(
         interaction.fields.getUploadedFiles('rr_input_image')?.values() ?? []
@@ -400,7 +440,7 @@ export async function handleRrContentSubmit(
         const targetChannel = await guild.channels.fetch(channelId);
 
         const role = await guild.roles.fetch(roleId);
-        const mentionRole = await guild.roles.fetch(mentionRoleId);
+        const mentionRole = mentionRoleId ? await guild.roles.fetch(mentionRoleId) : null;
 
         if (
             !targetChannel ||
@@ -414,7 +454,7 @@ export async function handleRrContentSubmit(
             return true;
         }
 
-        if (!role || !mentionRole) {
+        if (!role || (mentionRoleId && !mentionRole)) {
             await interaction.editReply({
                 content: '❌ El rol de entrega o el rol que se menciona ya no existe en este servidor.'
             });
@@ -430,28 +470,32 @@ export async function handleRrContentSubmit(
         // Convertir las menciones escritas como @Nombre
         // en menciones reales de Discord.
 
-        const escapedRoleName = mentionRole.name.replace(
+        const escapedRoleName = mentionRole?.name?.replace(
             /[.*+?^${}()|[\]\\]/g,
             '\\$&'
         );
 
-        const roleMentionPattern = new RegExp(
+        const roleMentionPattern = mentionRole ? new RegExp(
             `@${escapedRoleName}(?![\\w-])`,
             'gi'
-        );
+        ) : null;
 
-        const finalMessageText = messageText.replace(
-            roleMentionPattern,
-            `<@&${mentionRole.id}>`
-        );
+        const finalMessageText = roleMentionPattern && mentionRole
+            ? messageText.replace(roleMentionPattern, `<@&${mentionRole.id}>`)
+            : messageText;
 
         const button = new ButtonBuilder()
             .setCustomId(customButtonId)
             .setLabel('GTCUP3')
             .setStyle(ButtonStyle.Primary);
 
-        if (emoji) {
-            button.setEmoji(emoji);
+        if (emoji) button.setEmoji(emoji);
+        else if (isEditModal) {
+            const oldChannelForButton = await guild.channels.fetch(existingConfig.channelId);
+            const oldMessageForButton = oldChannelForButton?.isTextBased() && 'messages' in oldChannelForButton
+                ? await oldChannelForButton.messages.fetch(messageId!).catch(() => null) : null;
+            const oldEmoji = oldMessageForButton?.components?.[0]?.components?.[0]?.emoji;
+            if (oldEmoji) button.setEmoji(oldEmoji);
         }
 
         const actionRow = new ActionRowBuilder<ButtonBuilder>()
@@ -477,7 +521,7 @@ export async function handleRrContentSubmit(
                 const editOptions: any = {
                     content: finalMessageText,
                     components: [actionRow],
-                    allowedMentions: { roles: [mentionRole.id], parse: [] }
+                    allowedMentions: { roles: mentionRole ? [mentionRole.id] : [], parse: [] }
                 };
                 if (uploadedImages.length > 0) {
                     editOptions.attachments = [];
@@ -500,14 +544,14 @@ export async function handleRrContentSubmit(
             await col.updateOne({ guildId: guild.id, messageId }, { $set: {
                 channelId: targetChannel.id, channelName: targetChannel.name, messageId: message.id,
                 buttonId: customButtonId, roleId: role.id, roleName: role.name,
-                mentionRoleId: mentionRole.id, mentionRoleName: mentionRole.name,
+                mentionRoleId: mentionRole?.id || null, mentionRoleName: mentionRole?.name || null,
                 content: finalMessageText, updatedAt: new Date()
             }});
             rrEditSessions.delete(interaction.user.id);
         } else {
             message = await targetChannel.send({
                 content: finalMessageText, components: [actionRow], files: imageAttachments,
-                allowedMentions: { roles: [mentionRole.id], parse: [] }
+                allowedMentions: { roles: mentionRole ? [mentionRole.id] : [], parse: [] }
             });
             await col.insertOne({
                 guildId: guild.id, channelId: targetChannel.id, channelName: targetChannel.name,
@@ -578,6 +622,56 @@ export async function handleRrExistingSelect(
 // =====================================================
 
 export async function handleRrManageAction(interaction: ButtonInteraction): Promise<boolean> {
+    const contentEditMatch = /^rr_edit_content_(.+)$/.exec(interaction.customId);
+    const imageRemoveMatch = /^rr_edit_image_remove_(.+)$/.exec(interaction.customId);
+    if (contentEditMatch || imageRemoveMatch) {
+        const messageId = (contentEditMatch || imageRemoveMatch)![1];
+        const col = await getReactionCollection();
+        const config = await col.findOne({ guildId: interaction.guildId, messageId });
+        if (!config) {
+            await interaction.update({ content: '⚠️ Ese Reaction Role ya no existe.', components: [] });
+            return true;
+        }
+        const channel = await interaction.guild?.channels.fetch(config.channelId);
+        const message = channel?.isTextBased() && 'messages' in channel
+            ? await channel.messages.fetch(messageId).catch(() => null)
+            : null;
+        if (!message) {
+            await interaction.update({ content: '❌ No se encontró el mensaje original.', components: [] });
+            return true;
+        }
+        if (imageRemoveMatch) {
+            await message.edit({ attachments: [] });
+            await interaction.update({ content: '✅ Imagen eliminada. El resto de la configuración se mantiene.', components: [] });
+            return true;
+        }
+        const oldButton = message.components?.[0]?.components?.[0];
+        const oldEmoji = oldButton?.emoji?.id
+            ? '<:' + oldButton.emoji.name + ':' + oldButton.emoji.id + '>'
+            : (oldButton?.emoji?.name || '');
+        const oldMentionToken = config.mentionRoleId
+            ? new RegExp('<@&' + config.mentionRoleId + '>', 'g')
+            : null;
+        const editableText = oldMentionToken && config.mentionRoleName
+            ? (config.content || message.content).replace(oldMentionToken, '@' + config.mentionRoleName)
+            : (config.content || message.content);
+        const modal = new ModalBuilder()
+            .setCustomId('rr_edit_modal_' + messageId)
+            .setTitle('Editar contenido');
+        const contentInput = new TextInputBuilder().setCustomId('rr_input_content')
+            .setStyle(TextInputStyle.Paragraph).setValue(editableText.slice(0, 2000)).setRequired(false);
+        const emojiInput = new TextInputBuilder().setCustomId('rr_input_emoji')
+            .setStyle(TextInputStyle.Short).setValue(oldEmoji.slice(0, 100)).setRequired(false);
+        const imageUpload = new FileUploadBuilder().setCustomId('rr_input_image')
+            .setMinValues(0).setMaxValues(1).setRequired(false);
+        modal.addLabelComponents(
+            new LabelBuilder().setLabel('Texto (vacío = conservar)').setTextInputComponent(contentInput),
+            new LabelBuilder().setLabel('Emoji del botón (vacío = conservar)').setTextInputComponent(emojiInput),
+            new LabelBuilder().setLabel('Nueva imagen (opcional)').setDescription('Si no adjuntas una imagen, se conserva la actual.').setFileUploadComponent(imageUpload)
+        );
+        await interaction.showModal(modal);
+        return true;
+    }
     if (!interaction.customId.startsWith('rr_manage_edit_') && !interaction.customId.startsWith('rr_manage_delete_')) return false;
 
     const isEdit = interaction.customId.startsWith('rr_manage_edit_');
@@ -612,12 +706,29 @@ export async function handleRrManageAction(interaction: ButtonInteraction): Prom
 
     rrEditSessions.set(interaction.user.id, { messageId, originalChannelId: config.channelId });
     const channelSelect = new ChannelSelectMenuBuilder()
-        .setCustomId(`rr_edit_channel_${messageId}`)
-        .setPlaceholder('Selecciona el canal donde se publicará')
+        .setCustomId('rr_edit_channel_' + messageId)
+        .setPlaceholder('Cambiar canal de publicación...')
         .addChannelTypes(ChannelType.GuildText);
+    const deliveryRoleSelect = new RoleSelectMenuBuilder()
+        .setCustomId('rr_edit_role_' + messageId)
+        .setPlaceholder('Cambiar rol que se entrega...');
+    const mentionRoleSelect = new RoleSelectMenuBuilder()
+        .setCustomId('rr_edit_mention_' + messageId)
+        .setPlaceholder('Cambiar rol que se menciona (opcional)...')
+        .setMinValues(0)
+        .setMaxValues(1);
+    const editButtons = new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder().setCustomId('rr_edit_content_' + messageId).setLabel('Editar texto, emoji e imagen').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('rr_edit_image_remove_' + messageId).setLabel('Quitar imagen').setStyle(ButtonStyle.Secondary)
+    );
     await interaction.update({
-        content: '✏️ **Editar Reaction Role · Paso 1/4:** Selecciona el canal de publicación.',
-        components: [new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(channelSelect)]
+        content: '✏️ **Editar Reaction Role**\\nPuedes modificar cada campo por separado. Los campos que no cambies se conservarán. Si cambias el canal, el mensaje se trasladará y el anterior se eliminará.',
+        components: [
+            new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(channelSelect),
+            new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(deliveryRoleSelect),
+            new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(mentionRoleSelect),
+            editButtons
+        ]
     });
     return true;
 }
