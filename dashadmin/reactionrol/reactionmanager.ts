@@ -863,15 +863,19 @@ export async function handleRrRoleAction(
             await interaction.editReply({ content: `✅ ¡Se te ha **asignado** el rol **${role.name}** correctamente!` });
         }
         if (config.avisoChannelId) {
-            const avisoChannel = await guild.channels.fetch(config.avisoChannelId).catch(() => null);
-            if (avisoChannel?.isTextBased() && 'send' in avisoChannel) {
-                await avisoChannel.send({
-                    embeds: [new EmbedBuilder()
-                        .setColor(action === 'asignado' ? 0x00AA00 : 0xCC3333)
-                        .setTitle(action === 'asignado' ? '🎭 Rol asignado' : '🎭 Rol retirado')
-                        .setDescription(`**Piloto:** <@${interaction.user.id}>\n**Rol:** <@&${config.roleId}>\n**Panel:** <#${config.channelId}>`)
-                        .setTimestamp()]
-                });
+            try {
+                const avisoChannel = await guild.channels.fetch(config.avisoChannelId).catch(() => null);
+                if (avisoChannel?.isTextBased() && 'send' in avisoChannel) {
+                    await avisoChannel.send({
+                        embeds: [new EmbedBuilder()
+                            .setColor(action === 'asignado' ? 0x00AA00 : 0xCC3333)
+                            .setTitle(action === 'asignado' ? '🎭 Rol asignado' : '🎭 Rol retirado')
+                            .setDescription(`**Piloto:** <@${interaction.user.id}>\\n**Rol:** <@&${config.roleId}>\\n**Panel:** <#${config.channelId}>`)
+                            .setTimestamp()]
+                    });
+                }
+            } catch (noticeError) {
+                console.error('No se pudo enviar el aviso del Reaction Role:', noticeError);
             }
         }
 
