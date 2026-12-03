@@ -27,6 +27,7 @@ const rrSessions = new Map<string, {
     channelId?: string;
     roleId?: string;
     mentionRoleId?: string;
+    avisoChannelId?: string;
 }>();
 
 const rrEditSessions = new Map<string, {
@@ -159,9 +160,35 @@ export async function handleRrChannelSelect(
 ): Promise<boolean> {
 
     const isEditChannel = interaction.customId.startsWith('rr_edit_channel_');
-    if (interaction.customId !== 'rr_step_channel' && !isEditChannel) return false;
+    const isAvisoChannel = interaction.customId === 'rr_step_aviso_channel';
+    if (interaction.customId !== 'rr_step_channel' && !isEditChannel && !isAvisoChannel) return false;
 
     const channelId = interaction.values[0];
+
+    if (isAvisoChannel) {
+        const session = rrSessions.get(interaction.user.id);
+        if (!session?.channelId || !session.roleId || !session.mentionRoleId) {
+            await interaction.update({ content: '❌ Se ha perdido la configuración. Inicia de nuevo la creación.', components: [] });
+            return true;
+        }
+        session.avisoChannelId = channelId;
+        rrSessions.set(interaction.user.id, session);
+        const modal = new ModalBuilder()
+            .setCustomId(`rr_step_modal_${session.channelId}_${session.roleId}_${session.mentionRoleId}_${channelId}`)
+            .setTitle('Configurar Reaction Role');
+        const contentInput = new TextInputBuilder().setCustomId('rr_input_content').setStyle(TextInputStyle.Paragraph)
+            .setPlaceholder('Ej: Si te interesa participar, responde a este mensaje mencionando @Comisario.').setRequired(true);
+        const emojiInput = new TextInputBuilder().setCustomId('rr_input_emoji').setStyle(TextInputStyle.Short)
+            .setPlaceholder('Opcional').setRequired(false);
+        const imageUpload = new FileUploadBuilder().setCustomId('rr_input_image').setMinValues(0).setMaxValues(1).setRequired(false);
+        modal.addLabelComponents(
+            new LabelBuilder().setLabel('Texto del mensaje').setTextInputComponent(contentInput),
+            new LabelBuilder().setLabel('Icono / Emoji para el botón').setTextInputComponent(emojiInput),
+            new LabelBuilder().setLabel('Imagen (opcional)').setDescription('Puedes seleccionar una imagen desde la galería de tu móvil.').setFileUploadComponent(imageUpload)
+        );
+        await interaction.showModal(modal);
+        return true;
+    }
 
     if (isEditChannel) {
         const messageId = interaction.customId.replace('rr_edit_channel_', '');
@@ -236,17 +263,18 @@ export async function handleRrRoleSelect(
     interaction: RoleSelectMenuInteraction
 ): Promise<boolean> {
 
+    const isEditAviso = interaction.customId.startsWith('rr_edit_aviso_');
     const isEditDelivery = interaction.customId.startsWith('rr_edit_role_');
     const isEditMention = interaction.customId.startsWith('rr_edit_mention_');
     const isMentionRoleSelect = interaction.customId.startsWith('rr_step_mention_role_');
     const isDeliveryRoleSelect = interaction.customId.startsWith('rr_step_role_');
 
-    if (!isMentionRoleSelect && !isDeliveryRoleSelect && !isEditDelivery && !isEditMention) return false;
+    if (!isMentionRoleSelect && !isDeliveryRoleSelect && !isEditDelivery && !isEditMention && !isEditAviso) return false;
 
     const roleId = interaction.values[0];
 
     if (isEditDelivery || isEditMention) {
-        const messageId = interaction.customId.replace(isEditDelivery ? 'rr_edit_role_' : 'rr_edit_mention_', '');
+        const messageId = interaction.customId.replace(isEditDelivery ? 'rr_edit_role_' : isEditMention ? 'rr_edit_mention_' : 'rr_edit_aviso_', '');
         const col = await getReactionCollection();
         const config = await col.findOne({ guildId: interaction.guildId, messageId });
         if (!config) {
@@ -260,6 +288,17 @@ export async function handleRrRoleSelect(
             : null;
         if (!message) {
             await interaction.update({ content: '❌ No se encontró el mensaje original.', components: [] });
+            return true;
+        }
+
+        if (isEditAviso) {
+            const avisoChannel = await guild?.channels.fetch(roleId);
+            if (!avisoChannel?.isTextBased() || !('send' in avisoChannel)) {
+                await interaction.update({ content: '❌ El canal de avisos seleccionado no es válido.', components: [] });
+                return true;
+            }
+            await col.updateOne({ guildId: interaction.guildId, messageId }, { $set: { avisoChannelId: avisoChannel.id, avisoChannelName: avisoChannel.name, updatedAt: new Date() } });
+            await interaction.update({ content: '✅ Canal de avisos actualizado. El resto de la configuración se mantiene.', components: [] });
             return true;
         }
 
@@ -345,43 +384,18 @@ export async function handleRrRoleSelect(
     session.mentionRoleId = mentionRoleId;
     rrSessions.set(interaction.user.id, session);
 
-    const modal = new ModalBuilder()
-        .setCustomId(`rr_step_modal_${selectedChannelId}_${deliveryRoleId}_${mentionRoleId}`)
-        .setTitle('Configurar Reaction Role');
-
-    const contentInput = new TextInputBuilder()
-        .setCustomId('rr_input_content')
-        .setStyle(TextInputStyle.Paragraph)
-        .setPlaceholder('Ej: Si te interesa participar, responde a este mensaje mencionando @Comisario.')
-        .setRequired(true);
-
-    const emojiInput = new TextInputBuilder()
-        .setCustomId('rr_input_emoji')
-        .setStyle(TextInputStyle.Short)
-        .setPlaceholder('Opcional')
-        .setRequired(false);
-
-    const imageUpload = new FileUploadBuilder()
-        .setCustomId('rr_input_image')
-        .setMinValues(0)
-        .setMaxValues(1)
-        .setRequired(false);
-
-    modal.addLabelComponents(
-        new LabelBuilder()
-            .setLabel('Texto del mensaje')
-            .setTextInputComponent(contentInput),
-        new LabelBuilder()
-            .setLabel('Icono / Emoji para el botón')
-            .setTextInputComponent(emojiInput),
-        new LabelBuilder()
-            .setLabel('Imagen (opcional)')
-            .setDescription('Puedes seleccionar una imagen desde la galería de tu móvil.')
-            .setFileUploadComponent(imageUpload)
-    );
-
-    await interaction.showModal(modal);
-
+    session.channelId = selectedChannelId;
+    session.roleId = deliveryRoleId;
+    session.mentionRoleId = mentionRoleId;
+    rrSessions.set(interaction.user.id, session);
+    const avisoSelect = new ChannelSelectMenuBuilder()
+        .setCustomId('rr_step_aviso_channel')
+        .setPlaceholder('Selecciona el canal donde se enviarán los avisos')
+        .addChannelTypes(ChannelType.GuildText);
+    await interaction.update({
+        content: '📋 **Paso 4/5:** Selecciona el canal donde se avisará cada vez que alguien obtenga o retire el rol.',
+        components: [new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(avisoSelect)]
+    });
     return true;
 }
 
@@ -416,6 +430,7 @@ export async function handleRrContentSubmit(
     const channelId = isEditModal ? existingConfig.channelId : parts[0];
     const roleId = isEditModal ? existingConfig.roleId : parts[1];
     const mentionRoleId = isEditModal ? existingConfig.mentionRoleId : parts[2];
+    const avisoChannelId = isEditModal ? existingConfig.avisoChannelId : parts[3];
 
     const submittedText = interaction.fields.getTextInputValue('rr_input_content').trim();
     const messageText = isEditModal && !submittedText ? existingConfig.content : submittedText;
@@ -441,6 +456,7 @@ export async function handleRrContentSubmit(
 
         const role = await guild.roles.fetch(roleId);
         const mentionRole = mentionRoleId ? await guild.roles.fetch(mentionRoleId) : null;
+        const avisoChannel = avisoChannelId ? await guild.channels.fetch(avisoChannelId) : null;
 
         if (
             !targetChannel ||
@@ -454,7 +470,7 @@ export async function handleRrContentSubmit(
             return true;
         }
 
-        if (!role || (mentionRoleId && !mentionRole)) {
+        if (!role || (mentionRoleId && !mentionRole) || (!isEditModal && (!avisoChannel || !avisoChannel.isTextBased() || !('send' in avisoChannel)))) {
             await interaction.editReply({
                 content: '❌ El rol de entrega o el rol que se menciona ya no existe en este servidor.'
             });
@@ -545,6 +561,7 @@ export async function handleRrContentSubmit(
                 channelId: targetChannel.id, channelName: targetChannel.name, messageId: message.id,
                 buttonId: customButtonId, roleId: role.id, roleName: role.name,
                 mentionRoleId: mentionRole?.id || null, mentionRoleName: mentionRole?.name || null,
+                avisoChannelId: avisoChannelId || existingConfig.avisoChannelId || null,
                 content: finalMessageText, updatedAt: new Date()
             }});
             rrEditSessions.delete(interaction.user.id);
@@ -557,6 +574,7 @@ export async function handleRrContentSubmit(
                 guildId: guild.id, channelId: targetChannel.id, channelName: targetChannel.name,
                 messageId: message.id, buttonId: customButtonId, roleId: role.id, roleName: role.name,
                 mentionRoleId: mentionRole?.id || null, mentionRoleName: mentionRole?.name || null,
+                avisoChannelId,
                 content: finalMessageText, createdAt: new Date()
             });
         }
@@ -723,6 +741,10 @@ export async function handleRrManageAction(interaction: ButtonInteraction): Prom
     const deliveryRoleSelect = new RoleSelectMenuBuilder()
         .setCustomId('rr_edit_role_' + messageId)
         .setPlaceholder('Cambiar rol que se entrega...');
+    const avisoChannelSelect = new ChannelSelectMenuBuilder()
+        .setCustomId('rr_edit_aviso_' + messageId)
+        .setPlaceholder('Cambiar canal de envío de avisos...')
+        .addChannelTypes(ChannelType.GuildText);
     const mentionRoleSelect = new RoleSelectMenuBuilder()
         .setCustomId('rr_edit_mention_' + messageId)
         .setPlaceholder('Cambiar rol que se menciona (opcional)...')
@@ -739,6 +761,7 @@ export async function handleRrManageAction(interaction: ButtonInteraction): Prom
             new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(channelSelect),
             new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(deliveryRoleSelect),
             new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(mentionRoleSelect),
+            new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(avisoChannelSelect),
             editButtons
         ]
     });
@@ -823,21 +846,27 @@ export async function handleRrRoleAction(
             return true;
         }
 
+        let action: 'asignado' | 'retirado';
         if (member.roles.cache.has(config.roleId)) {
-
             await member.roles.remove(config.roleId);
-
-            await interaction.editReply({
-                content: `❌ Se te ha **retirado** el rol **${role.name}**.`
-            });
-
+            action = 'retirado';
+            await interaction.editReply({ content: `❌ Se te ha **retirado** el rol **${role.name}**.` });
         } else {
-
             await member.roles.add(config.roleId, `Reaction Role · Canal ID: ${interaction.channelId}`);
-
-            await interaction.editReply({
-                content: `✅ ¡Se te ha **asignado** el rol **${role.name}** correctamente!`
-            });
+            action = 'asignado';
+            await interaction.editReply({ content: `✅ ¡Se te ha **asignado** el rol **${role.name}** correctamente!` });
+        }
+        if (config.avisoChannelId) {
+            const avisoChannel = await guild.channels.fetch(config.avisoChannelId).catch(() => null);
+            if (avisoChannel?.isTextBased() && 'send' in avisoChannel) {
+                await avisoChannel.send({
+                    embeds: [new (require('discord.js').EmbedBuilder)()
+                        .setColor(action === 'asignado' ? 0x00AA00 : 0xCC3333)
+                        .setTitle(action === 'asignado' ? '🎭 Rol asignado' : '🎭 Rol retirado')
+                        .setDescription(`**Piloto:** <@${interaction.user.id}>\n**Rol:** <@&${config.roleId}>\n**Panel:** <#${config.channelId}>`)
+                        .setTimestamp()]
+                });
+            }
         }
 
     } catch (error) {
