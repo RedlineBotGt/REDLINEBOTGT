@@ -268,7 +268,8 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
 
         const pollControls = new ActionRowBuilder<ButtonBuilder>().addComponents(
             new ButtonBuilder().setCustomId(`encuesta_edit:${pollMessage.id}`).setLabel('Modificar encuesta').setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId(`encuesta_cancel:${pollMessage.id}`).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger)
+            new ButtonBuilder().setCustomId(`encuesta_cancel:${pollMessage.id}`).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger),
+            new ButtonBuilder().setCustomId(`encuesta_finish:${pollMessage.id}`).setLabel('Finalizar encuesta').setStyle(ButtonStyle.Success)
         );
         await pollMessage.edit({ components: [pollControls] });
 
@@ -326,18 +327,101 @@ function buildPollEmbed(poll: any): EmbedBuilder {
         .setFooter({ text: 'Encuesta activa · REDLINE BOT GT' });
 }
 
+/**
+ * Cierra una encuesta activa y publica el recuento final de votos y participantes.
+ * Se comparte entre el botón manual y el cierre automático.
+ */
+async function publishPollResults(guild: any, poll: any, activePollsCol: any, closedBy: string): Promise<void> {
+    const publishChannel = await guild.channels.fetch(poll.publishChannelId).catch(() => null) as TextChannel;
+    const logChannel = await guild.channels.fetch(poll.logChannelId).catch(() => null) as TextChannel;
+    if (!publishChannel || !publishChannel.isTextBased() || !('messages' in publishChannel)) {
+        throw new Error('No se encuentra el canal de publicación de la encuesta.');
+    }
+
+    const message = await publishChannel.messages.fetch(poll.messageId).catch(() => null);
+    if (!message) throw new Error('No se encuentra el mensaje original de la encuesta.');
+
+    const results: Array<{ emoji: string; text: string; votes: number }> = [];
+    let totalVotes = 0;
+    const participantIds = new Set<string>();
+
+    for (const option of poll.options) {
+        const reaction = message.reactions.cache.find((r: any) =>
+            r.emoji.toString() === option.emoji || r.emoji.name === option.emoji
+        );
+        let voteCount = 0;
+        if (reaction) {
+            let after: string | undefined;
+            let fetchedUsers: any;
+            do {
+                fetchedUsers = await reaction.users.fetch({ limit: 100, ...(after ? { after } : {}) });
+                const humanUsers = fetchedUsers.filter((u: any) => !u.bot);
+                voteCount += humanUsers.size;
+                for (const voter of humanUsers.values()) participantIds.add(voter.id);
+                after = fetchedUsers.size === 100 ? fetchedUsers.last()?.id : undefined;
+            } while (after);
+        }
+        totalVotes += voteCount;
+        results.push({ emoji: option.emoji, text: option.text, votes: voteCount });
+    }
+
+    const resultsWithPercentage = results.map(option => ({
+        ...option,
+        percentage: totalVotes > 0 ? ((option.votes / totalVotes) * 100).toFixed(1) : '0.0'
+    }));
+
+    const finalEmbed = new EmbedBuilder()
+        .setColor(0xFF5500)
+        .setTitle(`🔴 [RESULTADOS FINALES] ${poll.title}`)
+        .setDescription(
+            `La votación ha finalizado.\\n\\n` +
+            `📊 **Total de votos emitidos:** ${totalVotes}\\n` +
+            `👥 **Miembros participantes:** ${participantIds.size}\\n\\n` +
+            resultsWithPercentage.map(option =>
+                `${option.emoji} ➔ **${option.votes} ${option.votes === 1 ? 'voto' : 'votos'} a favor** de ${option.text} (**${option.percentage}%**)`
+            ).join('\\n')
+        )
+        .setFooter({ text: `Encuesta finalizada: ${closedBy}` })
+        .setTimestamp();
+
+    await publishChannel.send({ embeds: [finalEmbed] });
+
+    const closedEmbed = EmbedBuilder.from(message.embeds[0] || new EmbedBuilder())
+        .setColor(0x777777)
+        .setTitle(`🔴 [FINALIZADA] ${poll.title}`)
+        .setFooter({ text: `Encuesta finalizada: ${closedBy}` })
+        .setTimestamp();
+    await message.reactions.removeAll().catch(() => {});
+    await message.edit({ embeds: [closedEmbed], components: [] }).catch(() => {});
+
+    if (logChannel && logChannel.isTextBased() && 'send' in logChannel) {
+        const logEmbed = new EmbedBuilder()
+            .setColor(0xFF5500)
+            .setTitle('🔴 Encuesta Finalizada')
+            .setDescription(`La encuesta **"${poll.title}"** ha terminado y se han publicado los resultados finales.`)
+            .setTimestamp();
+        await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
+    }
+
+    await activePollsCol.updateOne(
+        { _id: poll._id },
+        { $set: { closed: true, closedAt: new Date(), closedBy }, $unset: { closing: '', closingAt: '' } }
+    );
+}
+
 export async function handlePollManagement(interaction: any): Promise<boolean> {
     const editMatch = /^encuesta_edit:(.+)$/.exec(interaction.customId || '');
     const cancelMatch = /^encuesta_cancel:(.+)$/.exec(interaction.customId || '');
+    const finishMatch = /^encuesta_finish:(.+)$/.exec(interaction.customId || '');
     const modalMatch = /^encuesta_edit_modal:(.+)$/.exec(interaction.customId || '');
-    if (!editMatch && !cancelMatch && !modalMatch) return false;
+    if (!editMatch && !cancelMatch && !finishMatch && !modalMatch) return false;
 
     if (!canManagePoll(interaction)) {
         await interaction.reply({ content: '❌ Solo administración o staff pueden gestionar encuestas.', ephemeral: true });
         return true;
     }
 
-    const messageId = (editMatch || cancelMatch || modalMatch)![1];
+    const messageId = (editMatch || cancelMatch || finishMatch || modalMatch)![1];
     const { activePollsCol } = await getCollections();
     const poll = await activePollsCol.findOne({ messageId });
     if (!poll || poll.closed || poll.cancelled) {
@@ -375,6 +459,28 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
             await message.edit({ embeds: [cancelledEmbed], components: [] }).catch(() => {});
         }
         await interaction.reply({ content: '🚫 Encuesta cancelada. No se publicarán resultados finales y el registro se conserva.', ephemeral: true });
+        return true;
+    }
+
+    if (finishMatch) {
+        const claim = await activePollsCol.updateOne(
+            { _id: poll._id, closed: { $ne: true }, closing: { $ne: true } },
+            { $set: { closing: true, closingAt: new Date() } }
+        );
+        if (!claim.modifiedCount) {
+            await interaction.reply({ content: 'La encuesta ya se está finalizando o ha dejado de estar activa.', ephemeral: true });
+            return true;
+        }
+
+        await interaction.deferReply({ ephemeral: true });
+        try {
+            await publishPollResults(interaction.guild, poll, activePollsCol, `manualmente por ${interaction.user.tag}`);
+            await interaction.editReply({ content: '✅ Encuesta finalizada y resultados publicados.' });
+        } catch (error) {
+            await activePollsCol.updateOne({ _id: poll._id }, { $unset: { closing: '', closingAt: '' } });
+            console.error('Error al finalizar manualmente la encuesta:', error);
+            await interaction.editReply({ content: '❌ No se pudo finalizar la encuesta. No se ha marcado como cerrada; revisa los registros.' });
+        }
         return true;
     }
 
@@ -431,7 +537,8 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
     const updatedPoll = { ...poll, title, description, options };
     const controls = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder().setCustomId(`encuesta_edit:${messageId}`).setLabel('Modificar encuesta').setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId(`encuesta_cancel:${messageId}`).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger)
+        new ButtonBuilder().setCustomId(`encuesta_cancel:${messageId}`).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger),
+        new ButtonBuilder().setCustomId(`encuesta_finish:${messageId}`).setLabel('Finalizar encuesta').setStyle(ButtonStyle.Success)
     );
     const updatedEmbed = buildPollEmbed(updatedPoll);
     if (message.embeds[0]?.image?.url) updatedEmbed.setImage(message.embeds[0].image.url);
@@ -518,7 +625,8 @@ export function setupPollSystem(client: Client) {
                     if (!message) continue;
                     const controls = new ActionRowBuilder<ButtonBuilder>().addComponents(
                         new ButtonBuilder().setCustomId(`encuesta_edit:${poll.messageId}`).setLabel('Modificar encuesta').setStyle(ButtonStyle.Primary),
-                        new ButtonBuilder().setCustomId(`encuesta_cancel:${poll.messageId}`).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger)
+                        new ButtonBuilder().setCustomId(`encuesta_cancel:${poll.messageId}`).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger),
+                        new ButtonBuilder().setCustomId(`encuesta_finish:${poll.messageId}`).setLabel('Finalizar encuesta').setStyle(ButtonStyle.Success)
                     );
                     await message.edit({ components: [controls] }).catch(() => {});
                 } catch (pollError) {
@@ -536,87 +644,34 @@ export function setupPollSystem(client: Client) {
 
             const expiredPolls = await activePollsCol.find({
                 expiresAt: { $lte: now },
-                closed: { $ne: true }
+                closed: { $ne: true },
+                cancelled: { $ne: true },
+                closing: { $ne: true }
             }).toArray();
 
             for (const poll of expiredPolls) {
                 try {
+                    const claim = await activePollsCol.updateOne(
+                        { _id: poll._id, closed: { $ne: true }, closing: { $ne: true } },
+                        { $set: { closing: true, closingAt: new Date() } }
+                    );
+                    if (!claim.modifiedCount) continue;
+
                     const guild = await client.guilds.fetch(poll.guildId).catch(() => null);
                     if (!guild) {
-                        await activePollsCol.updateOne({ _id: poll._id }, { $set: { closed: true } });
+                        await activePollsCol.updateOne(
+                            { _id: poll._id },
+                            { $set: { closed: true, closedAt: new Date(), closedBy: 'automáticamente' }, $unset: { closing: '', closingAt: '' } }
+                        );
                         continue;
                     }
 
-                    const publishChannel = await guild.channels.fetch(poll.publishChannelId).catch(() => null) as TextChannel;
-                    const logChannel = await guild.channels.fetch(poll.logChannelId).catch(() => null) as TextChannel;
-
-                    const results = [];
-                    let totalVotes = 0;
-
-                    if (publishChannel) {
-                        const message = await publishChannel.messages.fetch(poll.messageId).catch(() => null);
-                        if (message) {
-                            for (const opt of poll.options) {
-                                const reaction = message.reactions.cache.get(opt.emoji);
-                                let voteCount = 0;
-                                if (reaction) {
-                                    const users = await reaction.users.fetch();
-                                    voteCount = users.filter(u => !u.bot).size;
-                                }
-                                totalVotes += voteCount;
-                                results.push({ ...opt, votes: voteCount });
-                            }
-
-                            const resultsWithPercentage = results.map(o => {
-                                const percentage = totalVotes > 0 ? ((o.votes / totalVotes) * 100).toFixed(1) : '0.0';
-                                return { ...o, percentage };
-                            });
-
-                            resultsWithPercentage.sort((a, b) => b.votes - a.votes);
-
-                            const maxVotes = Math.max(...resultsWithPercentage.map(o => o.votes));
-                            const winners = resultsWithPercentage.filter(o => o.votes === maxVotes);
-
-                            let winnerText = '';
-                            if (maxVotes === 0) {
-                                winnerText = '❌ No se registraron votos.';
-                            } else if (winners.length > 1) {
-                                winnerText = `🤝 **¡Empate!** (${winners.map(w => `${w.emoji}${w.text}`).join(', ')}) con **${maxVotes}** votos (${winners[0].percentage}%)`;
-                            } else {
-                                winnerText = `🏆 **${winners[0].emoji} ${winners[0].text}** (${winners[0].votes} votos - **${winners[0].percentage}%**)`;
-                            }
-
-                            const finalEmbed = new EmbedBuilder()
-                                .setColor(0xFF5500)
-                                .setTitle(`🔴 [RESULTADOS FINALES] ${poll.title}`)
-                                .setDescription(
-                                    `La votación ha finalizado.\n\n` +
-                                    `📊 **Total de votos:** ${totalVotes}\n\n` +
-                                    `✨ **Opción Ganadora:**\n${winnerText}\n\n` +
-                                    `📋 **Desglose completo:**\n` +
-                                    resultsWithPercentage.map(o => `${o.emoji} ➔ ${o.text}: **${o.votes}** votos (**${o.percentage}%**)`.trim()).join('\n')
-                                )
-                                .setFooter({ text: `Encuesta finalizada automáticamente` })
-                                .setTimestamp();
-
-                            await publishChannel.send({ embeds: [finalEmbed] }).catch(() => {});
-                        }
+                    try {
+                        await publishPollResults(guild, poll, activePollsCol, 'automáticamente');
+                    } catch (publishError) {
+                        await activePollsCol.updateOne({ _id: poll._id }, { $unset: { closing: '', closingAt: '' } });
+                        throw publishError;
                     }
-
-                    if (logChannel) {
-                        const logEmbed = new EmbedBuilder()
-                            .setColor(0xFF5500)
-                            .setTitle('🔴 Encuesta Finalizada')
-                            .setDescription(`La encuesta **"${poll.title}"** ha terminado y se han publicado los resultados finales.`)
-                            .setTimestamp();
-                        await logChannel.send({ embeds: [logEmbed] }).catch(() => {});
-                    }
-
-                    await activePollsCol.updateOne(
-                        { _id: poll._id },
-                        { $set: { closed: true } }
-                    );
-
                 } catch (pollErr) {
                     console.error(`Error procesando cierre de encuesta ${poll.messageId}:`, pollErr);
                 }
