@@ -870,7 +870,7 @@ export async function handleRrRoleAction(
                         embeds: [new EmbedBuilder()
                             .setColor(action === 'asignado' ? 0x00AA00 : 0xCC3333)
                             .setTitle(action === 'asignado' ? '🎭 Rol asignado' : '🎭 Rol retirado')
-                            .setDescription(`**Piloto:** <@${interaction.user.id}>\\n**Rol:** <@&${config.roleId}>\\n**Panel:** <#${config.channelId}>`)
+                            .setDescription(`👤 **Usuario:** ${interaction.user.username}\n🏷️ **Rol:** ${role.name}\n📍 **Canal:** #${config.channelName || 'canal'}`)
                             .setTimestamp()]
                     });
                 }
