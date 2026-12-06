@@ -193,34 +193,6 @@ async function promocionarPrimerReserva(
     }
 }
 
-/**
- * Avisa individualmente al piloto que acaba de entrar en titulares.
- */
-async function avisarReservaPromocionada(
-    eventDoc: any,
-    guild: any,
-    userId: string
-): Promise<void> {
-    try {
-        const channel = await guild.channels.fetch(eventDoc.channelId).catch(() => null) as TextChannel;
-
-        if (!channel || !channel.isTextBased()) return;
-
-        await channel.send({
-            content:
-                `🎉 <@${userId}> **¡Has conseguido plaza como TITULAR!**\n` +
-                `Se ha producido una baja en el evento **"${eventDoc.title}"** y entras por orden de reserva.\n` +
-                `¡Te esperamos en pista!`,
-            allowedMentions: {
-                users: [userId]
-            }
-        });
-
-    } catch (error) {
-        console.error('❌ Error avisando al reserva promocionado:', error);
-    }
-}
-
 // --- 1. ABRIR PANEL ADMIN DE PILOTOS ---
 export async function handleEventAdminManageButton(interaction: ButtonInteraction): Promise<boolean> {
     if (interaction.customId !== 'event_admin_manage') return false;
@@ -483,10 +455,6 @@ export async function handleEventAdminConfirmButton(interaction: ButtonInteracti
         const adminRsvpStatus = targetStatus as 'yes' | 'reserve' | 'maybe' | 'no';
         await sendPilotRsvpNotice(guild, eventDoc, targetUserId, adminRsvpStatus, promotedUserId);
 
-        if (promotedUserId) {
-            await avisarReservaPromocionada(eventDoc, guild, promotedUserId);
-        }
-
         let confirmation =
             `✅ Asistencia actualizada correctamente para el usuario <@${targetUserId}> como **${targetStatus}**.`;
 
@@ -693,7 +661,6 @@ export async function handleEventRsvpButton(interaction: ButtonInteraction): Pro
     await interaction.message.edit({ embeds: [embed], components }).catch(() => {});
 
     if (promotedUserId) {
-        await avisarReservaPromocionada(eventDoc, guild, promotedUserId);
         responseContent += `\n🔃 <@${promotedUserId}> ha entrado automáticamente como titular.`;
     }
 
