@@ -15,6 +15,47 @@ import { buildEventEmbedAndRows } from './eventosmanager';
 
 const MAX_PILOTOS = 15;
 
+// Canal exclusivo para avisos de cambios de asistencia realizados por los pilotos.
+const RSVP_NOTICE_CHANNEL_ID = '1558223026364092576';
+
+async function sendPilotRsvpNotice(
+    guild: any,
+    eventDoc: any,
+    userId: string,
+    status: 'yes' | 'reserve' | 'maybe' | 'no',
+    promotedUserId?: string | null
+): Promise<void> {
+    const channel = await guild.channels.fetch(RSVP_NOTICE_CHANNEL_ID).catch(() => null) as TextChannel | null;
+    if (!channel || !channel.isTextBased() || typeof (channel as any).send !== 'function') {
+        console.error(`❌ [RSVP] No se encuentra el canal de avisos ${RSVP_NOTICE_CHANNEL_ID} o no admite mensajes.`);
+        return;
+    }
+
+    const statusLabels: Record<string, string> = {
+        yes: '✅ Titular',
+        reserve: '🔃 Reserva',
+        maybe: '❔ Duda',
+        no: '❌ No puedo'
+    };
+
+    let content =
+        `📋 **Cambio de asistencia**\\n` +
+        `👤 **Piloto:** <@${userId}>\\n` +
+        `🏷️ **Estado:** ${statusLabels[status]}\\n` +
+        `🏁 **Evento:** ${eventDoc.title || 'Evento'}`;
+
+    if (promotedUserId) {
+        content += `\\n🔃 **Reserva promocionada a titular:** <@${promotedUserId}>`;
+    }
+
+    await (channel as any).send({
+        content,
+        allowedMentions: { users: promotedUserId ? [userId, promotedUserId] : [userId] }
+    }).catch((error: any) => {
+        console.error('❌ [RSVP] No se pudo enviar el aviso al canal configurado:', error);
+    });
+}
+
 export const adminAdminSessions = new Map<string, {
     targetUserId?: string;
     status?: string;
@@ -650,6 +691,15 @@ export async function handleEventRsvpButton(interaction: ButtonInteraction): Pro
         await avisarReservaPromocionada(eventDoc, guild, promotedUserId);
         responseContent += `\n🔃 <@${promotedUserId}> ha entrado automáticamente como titular.`;
     }
+
+    // Aviso público solo cuando el piloto ha cambiado correctamente su RSVP.
+    const rsvpStatus = {
+        event_rsvp_yes: 'yes',
+        event_rsvp_reserve: 'reserve',
+        event_rsvp_maybe: 'maybe',
+        event_rsvp_no: 'no'
+    }[customId] as 'yes' | 'reserve' | 'maybe' | 'no';
+    await sendPilotRsvpNotice(guild, eventDoc, userId, rsvpStatus, promotedUserId);
 
     await interaction.reply({
         content: responseContent,
