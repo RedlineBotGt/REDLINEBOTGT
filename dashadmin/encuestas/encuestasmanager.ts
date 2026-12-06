@@ -309,7 +309,8 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
         const pollControls = new ActionRowBuilder<ButtonBuilder>().addComponents(
             new ButtonBuilder().setCustomId(`encuesta_edit:${pollMessage.id}`).setLabel('Modificar encuesta').setStyle(ButtonStyle.Primary),
             new ButtonBuilder().setCustomId(`encuesta_cancel:${pollMessage.id}`).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger),
-            new ButtonBuilder().setCustomId(`encuesta_finish:${pollMessage.id}`).setLabel('Finalizar encuesta').setStyle(ButtonStyle.Success)
+            new ButtonBuilder().setCustomId(`encuesta_finish:${pollMessage.id}`).setLabel('Finalizar encuesta').setStyle(ButtonStyle.Success),
+            new ButtonBuilder().setCustomId(`encuesta_consult:${pollMessage.id}`).setLabel('Consultar resultados').setStyle(ButtonStyle.Secondary).setEmoji('📊')
         );
         await pollMessage.edit({ components: [pollControls] });
 
@@ -447,18 +448,68 @@ async function publishPollResults(guild: any, poll: any, activePollsCol: any, cl
     );
 }
 
+/** Genera una fotografía privada de los votos actuales sin cerrar ni modificar la encuesta. */
+async function buildLivePollResults(guild: any, poll: any): Promise<EmbedBuilder> {
+    const channel = await guild.channels.fetch(poll.publishChannelId).catch(() => null) as TextChannel;
+    if (!channel || !channel.isTextBased() || !('messages' in channel)) {
+        throw new Error('No se encuentra el canal de publicación de la encuesta.');
+    }
+    const message = await channel.messages.fetch(poll.messageId).catch(() => null);
+    if (!message) throw new Error('No se encuentra el mensaje original de la encuesta.');
+
+    const participantIds = new Set<string>();
+    const results: Array<{ emoji: string; text: string; votes: number }> = [];
+    let totalVotes = 0;
+
+    for (const option of poll.options || []) {
+        const reaction = message.reactions.cache.find((r: any) =>
+            r.emoji.toString() === option.emoji || r.emoji.name === option.emoji
+        );
+        let votes = 0;
+        if (reaction) {
+            let after: string | undefined;
+            let batch: any;
+            do {
+                batch = await reaction.users.fetch({ limit: 100, ...(after ? { after } : {}) });
+                const humans = batch.filter((u: any) => !u.bot);
+                votes += humans.size;
+                for (const voter of humans.values()) participantIds.add(voter.id);
+                after = batch.size === 100 ? batch.last()?.id : undefined;
+            } while (after);
+        }
+        totalVotes += votes;
+        results.push({ emoji: option.emoji, text: option.text, votes });
+    }
+
+    return new EmbedBuilder()
+        .setColor(0x5865F2)
+        .setTitle('📊 Resultados provisionales · ' + poll.title)
+        .setDescription(
+            '**Participantes únicos:** ' + participantIds.size + '\\n' +
+            '**Votos emitidos:** ' + totalVotes + '\\n\\n' +
+            results.map(option => {
+                const percentage = totalVotes ? ((option.votes / totalVotes) * 100).toFixed(1) : '0.0';
+                return option.emoji + ' **' + option.text + '**\\n' +
+                    option.votes + ' ' + (option.votes === 1 ? 'voto' : 'votos') + ' · ' + percentage + '%';
+            }).join('\\n\\n')
+        )
+        .setFooter({ text: 'Consulta privada para Dirección · La encuesta sigue activa' })
+        .setTimestamp();
+}
+
 export async function handlePollManagement(interaction: any): Promise<boolean> {
     const manageSelect = interaction.customId === 'encuesta_manage_select';
     const editMatch = /^encuesta_edit:(.+)$/.exec(interaction.customId || '');
     const cancelMatch = /^encuesta_cancel:(.+)$/.exec(interaction.customId || '');
     const finishMatch = /^encuesta_finish:(.+)$/.exec(interaction.customId || '');
+    const consultMatch = /^encuesta_consult:(.+)$/.exec(interaction.customId || '');
     const modalMatch = /^encuesta_edit_modal:(.+)$/.exec(interaction.customId || '');
     const contentMatch = /^encuesta_edit_content:(.+)$/.exec(interaction.customId || '');
     const avisoMatch = /^encuesta_edit_aviso:(.+)$/.exec(interaction.customId || '');
     const roleMatch = /^encuesta_edit_role:(.+)$/.exec(interaction.customId || '');
     const durationMatch = /^encuesta_edit_duration:(.+)$/.exec(interaction.customId || '');
     const removeImageMatch = /^encuesta_edit_image_remove:(.+)$/.exec(interaction.customId || '');
-    if (!manageSelect && !editMatch && !cancelMatch && !finishMatch && !modalMatch && !contentMatch &&
+    if (!manageSelect && !editMatch && !cancelMatch && !finishMatch && !consultMatch && !modalMatch && !contentMatch &&
         !avisoMatch && !roleMatch && !durationMatch && !removeImageMatch) return false;
 
     if (!canManagePoll(interaction)) {
@@ -466,7 +517,7 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
         return true;
     }
 
-    const match = editMatch || cancelMatch || finishMatch || modalMatch || contentMatch ||
+    const match = editMatch || cancelMatch || finishMatch || consultMatch || modalMatch || contentMatch ||
         avisoMatch || roleMatch || durationMatch || removeImageMatch;
     const messageId = manageSelect ? interaction.values[0] : match![1];
     const { activePollsCol } = await getCollections();
@@ -480,6 +531,22 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
         await interaction.reply({ content: `ℹ️ **${poll.title}** está ${status}. Se publicó en <#${poll.publishChannelId}>. El registro se conserva en la base de datos, pero ya no se puede editar.`, ephemeral: true });
         return true;
     }
+    if (consultMatch) {
+        if (poll.closed || poll.cancelled) {
+            await interaction.reply({ content: 'Esta encuesta ya está finalizada o cancelada. Puedes consultar los resultados finales publicados.', ephemeral: true });
+            return true;
+        }
+        await interaction.deferReply({ ephemeral: true });
+        try {
+            const liveResults = await buildLivePollResults(interaction.guild, poll);
+            await interaction.editReply({ embeds: [liveResults] });
+        } catch (error) {
+            console.error('Error consultando resultados provisionales:', error);
+            await interaction.editReply({ content: '❌ No se pudieron consultar los votos actuales. Revisa los registros del bot.' });
+        }
+        return true;
+    }
+
     if (poll.closed || poll.cancelled) {
         await interaction.reply({ content: 'Esta encuesta ya no está activa.', ephemeral: true });
         return true;
@@ -495,7 +562,8 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
     const buildControls = () => new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder().setCustomId('encuesta_edit:' + messageId).setLabel('Modificar encuesta').setStyle(ButtonStyle.Primary),
         new ButtonBuilder().setCustomId('encuesta_cancel:' + messageId).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger),
-        new ButtonBuilder().setCustomId('encuesta_finish:' + messageId).setLabel('Finalizar encuesta').setStyle(ButtonStyle.Success)
+        new ButtonBuilder().setCustomId('encuesta_finish:' + messageId).setLabel('Finalizar encuesta').setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId('encuesta_consult:' + messageId).setLabel('Consultar resultados').setStyle(ButtonStyle.Secondary).setEmoji('📊')
     );
 
     if (editMatch || manageSelect) {
@@ -790,7 +858,8 @@ export function setupPollSystem(client: Client) {
                     const controls = new ActionRowBuilder<ButtonBuilder>().addComponents(
                         new ButtonBuilder().setCustomId(`encuesta_edit:${poll.messageId}`).setLabel('Modificar encuesta').setStyle(ButtonStyle.Primary),
                         new ButtonBuilder().setCustomId(`encuesta_cancel:${poll.messageId}`).setLabel('Cancelar encuesta').setStyle(ButtonStyle.Danger),
-                        new ButtonBuilder().setCustomId(`encuesta_finish:${poll.messageId}`).setLabel('Finalizar encuesta').setStyle(ButtonStyle.Success)
+                        new ButtonBuilder().setCustomId(`encuesta_finish:${poll.messageId}`).setLabel('Finalizar encuesta').setStyle(ButtonStyle.Success),
+                        new ButtonBuilder().setCustomId(`encuesta_consult:${poll.messageId}`).setLabel('Consultar resultados').setStyle(ButtonStyle.Secondary).setEmoji('📊')
                     );
                     await message.edit({ components: [controls] }).catch(() => {});
                 } catch (pollError) {
