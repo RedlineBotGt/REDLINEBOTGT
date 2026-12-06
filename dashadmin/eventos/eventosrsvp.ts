@@ -39,13 +39,13 @@ async function sendPilotRsvpNotice(
     };
 
     let content =
-        `📋 **Cambio de asistencia**\\n` +
-        `👤 **Piloto:** <@${userId}>\\n` +
-        `🏷️ **Estado:** ${statusLabels[status]}\\n` +
+        `📋 **Cambio de asistencia**\n` +
+        `👤 **Piloto:** <@${userId}>\n` +
+        `🏷️ **Estado:** ${statusLabels[status]}\n` +
         `🏁 **Evento:** ${eventDoc.title || 'Evento'}`;
 
     if (promotedUserId) {
-        content += `\\n🔃 **Reserva promocionada a titular:** <@${promotedUserId}>`;
+        content += `\n🔃 **Reserva promocionada a titular:** <@${promotedUserId}>`;
     }
 
     await (channel as any).send({
