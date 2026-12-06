@@ -26,6 +26,7 @@ const handledPollSubmissions = new Set<string>();
 // 1. Paso inicial: Menús desplegables para configuración previa
 export async function handleEncuestaStart(interaction: ButtonInteraction): Promise<boolean> {
     if (interaction.customId !== 'dash_btn_encuesta_create') return false;
+    if (await rejectPollManagement(interaction)) return true;
 
     const actions = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder().setCustomId('encuesta_flow_create').setLabel('Crear encuesta').setStyle(ButtonStyle.Success).setEmoji('➕'),
@@ -41,6 +42,7 @@ export async function handleEncuestaStart(interaction: ButtonInteraction): Promi
 
 export async function handleEncuestaFlow(interaction: ButtonInteraction): Promise<boolean> {
     if (interaction.customId === 'encuesta_flow_manage') {
+        if (await rejectPollManagement(interaction)) return true;
         const { activePollsCol } = await getCollections();
         const polls = await activePollsCol.find({ guildId: interaction.guildId }).sort({ createdAt: -1 }).limit(25).toArray();
         if (!polls.length) {
@@ -67,6 +69,7 @@ export async function handleEncuestaFlow(interaction: ButtonInteraction): Promis
         return true;
     }
     if (interaction.customId !== 'encuesta_flow_create') return false;
+    if (await rejectPollManagement(interaction)) return true;
 
     const selectPublishChannel = new ChannelSelectMenuBuilder()
         .setCustomId('encuesta_pre_publish_channel')
@@ -125,6 +128,7 @@ export async function handleEncuestaPreSelections(interaction: any): Promise<boo
     if (!['encuesta_pre_publish_channel', 'encuesta_pre_aviso_channel', 'encuesta_pre_duration', 'encuesta_pre_role'].includes(interaction.customId)) {
         return false;
     }
+    if (await rejectPollManagement(interaction)) return true;
 
     // ⚡ Evita que Discord invalide la interacción si MongoDB tarda unos milisegundos
     await interaction.deferUpdate({ ephemeral: true }).catch(() => {});
@@ -155,6 +159,7 @@ export async function handleEncuestaPreSelections(interaction: any): Promise<boo
 // 3. Abre el formulario modal para el contenido de la encuesta
 export async function handleEncuestaOpenModalButton(interaction: ButtonInteraction): Promise<boolean> {
     if (interaction.customId !== 'encuesta_btn_open_modal') return false;
+    if (await rejectPollManagement(interaction)) return true;
 
     const { pendingPollsCol } = await getCollections();
     const pollData = await pendingPollsCol.findOne({ userId: interaction.user.id });
@@ -212,6 +217,7 @@ export async function handleEncuestaOpenModalButton(interaction: ButtonInteracti
 // 4. Procesa el envío del modal, publica el mensaje y programa la encuesta
 export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteraction): Promise<boolean> {
     if (interaction.customId !== 'modal_encuesta_final') return false;
+    if (await rejectPollManagement(interaction)) return true;
 
     // Protección idempotente: una misma interacción solo puede publicar una vez.
     if (handledPollSubmissions.has(interaction.id)) return true;
@@ -337,13 +343,21 @@ export async function handleEncuestaFinalSubmit(interaction: ModalSubmitInteract
 
 /** Comprueba que quien gestiona la encuesta sea administrador o staff. */
 function canManagePoll(interaction: any): boolean {
+    const isOwner = Boolean(interaction.guild && interaction.user?.id === interaction.guild.ownerId);
     const member = interaction.member;
     const roleIds = member?.roles?.cache ? Array.from(member.roles.cache.keys()) : [];
-    return Boolean(
-        interaction.memberPermissions?.has('Administrator') ||
-        roleIds.includes('1462964614844256256') ||
-        roleIds.includes('1462964758071214131')
-    );
+    return isOwner || roleIds.includes('1462964758071214131');
+}
+
+async function rejectPollManagement(interaction: any): Promise<boolean> {
+    if (canManagePoll(interaction)) return false;
+    const message = '❌ Solo el propietario del servidor o el rol Dirección pueden gestionar las encuestas.';
+    if (interaction.deferred || interaction.replied) {
+        await interaction.followUp({ content: message, ephemeral: true }).catch(() => {});
+    } else {
+        await interaction.reply({ content: message, ephemeral: true }).catch(() => {});
+    }
+    return true;
 }
 
 function buildPollEmbed(poll: any): EmbedBuilder {
@@ -448,7 +462,7 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
         !avisoMatch && !roleMatch && !durationMatch && !removeImageMatch) return false;
 
     if (!canManagePoll(interaction)) {
-        await interaction.reply({ content: '❌ Solo administración o staff pueden gestionar encuestas.', ephemeral: true });
+        await interaction.reply({ content: '❌ Solo el propietario del servidor o el rol Dirección pueden gestionar las encuestas.', ephemeral: true });
         return true;
     }
 
