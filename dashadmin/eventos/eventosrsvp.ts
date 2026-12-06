@@ -16,7 +16,7 @@ import { buildEventEmbedAndRows } from './eventosmanager';
 const MAX_PILOTOS = 15;
 
 // Canal exclusivo para avisos de cambios de asistencia realizados por los pilotos.
-const RSVP_NOTICE_CHANNEL_ID = '1558223026364092576';
+const RSVP_NOTICE_CHANNEL_ID = '1578177090845671484';
 
 async function sendPilotRsvpNotice(
     guild: any,
@@ -477,6 +477,11 @@ export async function handleEventAdminConfirmButton(interaction: ButtonInteracti
                 await message.edit({ embeds: [embed], components }).catch(() => {});
             }
         }
+
+        // Registrar también los cambios aplicados manualmente desde Gestión Admin
+        // en el mismo canal centralizado de avisos RSVP.
+        const adminRsvpStatus = targetStatus as 'yes' | 'reserve' | 'maybe' | 'no';
+        await sendPilotRsvpNotice(guild, eventDoc, targetUserId, adminRsvpStatus, promotedUserId);
 
         if (promotedUserId) {
             await avisarReservaPromocionada(eventDoc, guild, promotedUserId);
