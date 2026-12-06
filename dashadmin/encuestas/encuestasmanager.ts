@@ -485,13 +485,13 @@ async function buildLivePollResults(guild: any, poll: any): Promise<EmbedBuilder
         .setColor(0x5865F2)
         .setTitle('📊 Resultados provisionales · ' + poll.title)
         .setDescription(
-            '**Participantes únicos:** ' + participantIds.size + '\\n' +
-            '**Votos emitidos:** ' + totalVotes + '\\n\\n' +
+            '**Participantes únicos:** ' + participantIds.size + '\n' +
+            '**Votos emitidos:** ' + totalVotes + '\n\n' +
             results.map(option => {
                 const percentage = totalVotes ? ((option.votes / totalVotes) * 100).toFixed(1) : '0.0';
-                return option.emoji + ' **' + option.text + '**\\n' +
+                return option.emoji + ' **' + option.text + '**\n' +
                     option.votes + ' ' + (option.votes === 1 ? 'voto' : 'votos') + ' · ' + percentage + '%';
-            }).join('\\n\\n')
+            }).join('\n\n')
         )
         .setFooter({ text: 'Consulta privada para Dirección · La encuesta sigue activa' })
         .setTimestamp();
