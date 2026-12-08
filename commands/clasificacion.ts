@@ -49,21 +49,22 @@ export async function execute(interaction: ChatInputCommandInteraction) {
             return;
         }
 
-        // Tabla monoespaciada en mensaje normal para aprovechar todo el ancho disponible.
-        // Se mantienen las columnas separadas y se ocultan los contadores con valor cero.
+        // Formato compacto para evitar que las filas se partan en pantallas móviles.
         const pad = (value: string, width: number) => value.length > width
             ? value.slice(0, width - 1) + '…'
             : value.padEnd(width, ' ');
 
         const lines = pilots.map((pilot, index) => {
-            const position = pilot.position || String(index + 1);
-            const name = pad(pilot.pilot, 18);
-            const points = pad(pilot.points, 5);
-            const vr = pad(Number(pilot.vr) > 0 ? `🟣 ${pilot.vr}` : '', 7);
-            const pp = pad(Number(pilot.pp) > 0 ? `🟡 ${pilot.pp}` : '', 7);
-            const sanctions = Number(pilot.sanctions) > 0 ? `🔴 ${pilot.sanctions}` : '';
+            const position = pad(pilot.position || String(index + 1), 3);
+            const name = pad(pilot.pilot, 14);
+            const points = pad(pilot.points, 4);
+            const vr = Number(pilot.vr) > 0 ? `🟣${pilot.vr}` : '';
+            const pp = Number(pilot.pp) > 0 ? `🟡${pilot.pp}` : '';
+            const sanctions = Number(pilot.sanctions) > 0 ? `🔴${pilot.sanctions}` : '';
 
-            return `${pad(position, 3)}  ${name}  ${points}  ${vr}  ${pp}  ${sanctions}`.trimEnd();
+            return [position, name, points, vr, pp, sanctions]
+                .filter(value => value !== '')
+                .join(' ');
         });
 
         const message = [
