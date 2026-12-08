@@ -98,6 +98,19 @@ export function setupAvisosSystem(client: Client) {
             if (!channel) return;
 
             for (const role of addedRoles.values()) {
+                const normalizedRoleName = role.name
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]/g, '');
+
+                // Los avisos de eventos ya se envían desde el sistema RSVP.
+                // Los avisos de Preinscripcion T3 se envían desde su panel dedicado.
+                // Evitamos duplicarlos en el canal global de avisos.
+                if (normalizedRoleName === 'asistente' || normalizedRoleName.includes('preinscripciont3')) {
+                    continue;
+                }
+
                 const origin = await getRoleOriginLabel(newMember, role.id);
                 const notice = `👤 Usuario: ${newMember.displayName}\n🏷️ Rol: ${role.name}\n📍 Canal: ${origin}`;
 
