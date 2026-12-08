@@ -862,9 +862,18 @@ export async function handleRrRoleAction(
             action = 'asignado';
             await interaction.editReply({ content: `✅ ¡Se te ha **asignado** el rol **${role.name}** correctamente!` });
         }
-        if (config.avisoChannelId) {
+        const normalizedRoleName = role.name
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '');
+        const noticeChannelId = normalizedRoleName.includes('preinscripciont3')
+            ? '1578174118602473533'
+            : config.avisoChannelId;
+
+        if (noticeChannelId) {
             try {
-                const avisoChannel = await guild.channels.fetch(config.avisoChannelId).catch(() => null);
+                const avisoChannel = await guild.channels.fetch(noticeChannelId).catch(() => null);
                 if (avisoChannel?.isTextBased() && 'send' in avisoChannel) {
                     await avisoChannel.send({
                         embeds: [new EmbedBuilder()
