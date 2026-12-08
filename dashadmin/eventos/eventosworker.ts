@@ -9,7 +9,7 @@ import {
 } from 'discord.js';
 
 import { getEventsCollection } from './eventosstorage';
-import { buildEventEmbedAndRows } from './eventosmanager';
+import { buildEventEmbedAndRows, getEventDisplayTitle } from './eventosmanager';
 import { formatMadridDate } from './eventosutils';
 
 /**
@@ -143,6 +143,7 @@ export function setupEventWorker(client: Client) {
 
                     const dummyEventDoc = {
                         title: ev.title,
+                        currentRepetition: ev.currentRepetition || 1,
                         date: ev.date,
                         time: ev.time,
                         description: ev.description,
@@ -383,7 +384,7 @@ export function setupEventWorker(client: Client) {
                                 if (message) {
                                     const embedClosed = EmbedBuilder
                                         .from(message.embeds[0] || {})
-                                        .setTitle(`🔒 [FINALIZADO] ${ev.title}`)
+                                         .setTitle(`🔒 [FINALIZADO] ${getEventDisplayTitle(ev)}`)
                                         .setColor(0x808080);
 
                                     const rowDisabledRsvp = new ActionRowBuilder<ButtonBuilder>()
@@ -447,6 +448,7 @@ export function setupEventWorker(client: Client) {
                             {
                                 $set: {
                                     scheduledAt: nextScheduledAt,
+                                    currentRepetition: Math.max(1, Number(ev.currentRepetition) || 1) + 1,
                                     date: formatMadridDate(nextScheduledAt),
                                     publishAt: nextPublishAt,
                                     status: 'pending_publish',
