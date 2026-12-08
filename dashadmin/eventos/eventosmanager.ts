@@ -107,6 +107,14 @@ async function resolveParticipantNames(
     return names;
 }
 
+export function getEventDisplayTitle(ev: any): string {
+    const normalizedTitle = String(ev.title || '').trim().toLocaleUpperCase('es-ES');
+    const isNextRoundPlaceholder = normalizedTitle === 'PRÓXIMA JORNADA' || normalizedTitle === 'PROXIMA JORNADA';
+    return isNextRoundPlaceholder
+        ? `JORNADA ${Math.max(1, Number(ev.currentRepetition) || 1)}`
+        : String(ev.title || 'Evento');
+}
+
 export async function buildEventEmbedAndRows(ev: any, guild?: Guild | null) {
     const rsvps = ev.rsvps || {};
     const yesList: string[] = Array.isArray(rsvps.yes) ? rsvps.yes : [];
@@ -147,7 +155,7 @@ export async function buildEventEmbedAndRows(ev: any, guild?: Guild | null) {
 
     const embed = new EmbedBuilder()
         .setColor(isClosed ? 0x808080 : 0x0055FF)
-        .setTitle(isClosed ? `🔒 [FINALIZADO] ${ev.title}` : `🏁 ${ev.title}`)
+        .setTitle(isClosed ? `🔒 [FINALIZADO] ${getEventDisplayTitle(ev)}` : `🏁 ${getEventDisplayTitle(ev)}`)
         .setDescription(`📅 **Fecha:** ${ev.date || 'Por determinar'} a las ${ev.time || '00:00'} CET\\n\\n${ev.description || 'Sin descripción'}`);
 
     if (ev.image && typeof ev.image === 'string' && ev.image.startsWith('http')) {
