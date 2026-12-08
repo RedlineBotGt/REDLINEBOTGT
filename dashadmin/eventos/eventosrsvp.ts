@@ -11,7 +11,7 @@ import {
 } from 'discord.js';
 
 import { getEventsCollection } from './eventosstorage';
-import { buildEventEmbedAndRows } from './eventosmanager';
+import { buildEventEmbedAndRows, getEventDisplayTitle } from './eventosmanager';
 
 const MAX_PILOTOS = 15;
 
@@ -42,7 +42,7 @@ async function sendPilotRsvpNotice(
         `📋 **Cambio de asistencia**\n` +
         `👤 **Piloto:** <@${userId}>\n` +
         `🏷️ **Estado:** ${statusLabels[status]}\n` +
-        `🏁 **Evento:** ${eventDoc.title || 'Evento'}`;
+        `🏁 **Evento:** ${getEventDisplayTitle(eventDoc)}`;
 
     if (promotedUserId) {
         content += `\n🔃 **Reserva promocionada a titular:** <@${promotedUserId}>`;
