@@ -779,7 +779,10 @@ export async function handlePollManagement(interaction: any): Promise<boolean> {
     await interaction.editReply({ content: '✅ Encuesta modificada. Se han conservado los votos de las opciones que mantienen su emoji; las opciones nuevas empiezan sin votos.' });
     return true;
 }
-// 5. Maneja las reacciones de los usuarios y envía aviso al canal de avisos seleccionado
+// Canal único para notificaciones de reacciones de todas las encuestas.
+const POLL_REACTION_NOTICE_CHANNEL_ID = '1578174171219763372';
+
+// 5. Maneja las reacciones de los usuarios y envía aviso al canal centralizado
 export async function handleEncuestaReactionAdd(reaction: any, user: any) {
     try {
         if (user.bot) return;
@@ -826,7 +829,7 @@ export async function handleEncuestaReactionAdd(reaction: any, user: any) {
         const guild = reaction.message.guild;
         if (!guild) return;
 
-        const avisoChannel = await guild.channels.fetch(poll.avisoChannelId).catch(() => null) as TextChannel;
+        const avisoChannel = await guild.channels.fetch(POLL_REACTION_NOTICE_CHANNEL_ID).catch(() => null) as TextChannel;
         if (!avisoChannel || !avisoChannel.isTextBased()) return;
 
         const avisoEmbed = new EmbedBuilder()
