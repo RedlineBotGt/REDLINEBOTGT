@@ -110,8 +110,14 @@ async function resolveParticipantNames(
 export function getEventDisplayTitle(ev: any): string {
     const normalizedTitle = String(ev.title || '').trim().toLocaleUpperCase('es-ES');
     const isNextRoundPlaceholder = normalizedTitle === 'PRÓXIMA JORNADA' || normalizedTitle === 'PROXIMA JORNADA';
+    const repetition = Number(ev.currentRepetition) || (
+        Number(ev.remainingTimes) <= 1 && Number(ev.remainingRepetitions) <= 0
+            ? 6
+            : 1
+    );
+
     return isNextRoundPlaceholder
-        ? `JORNADA ${Math.max(1, Number(ev.currentRepetition) || 1)}`
+        ? `JORNADA ${Math.max(1, repetition)}`
         : String(ev.title || 'Evento');
 }
 
