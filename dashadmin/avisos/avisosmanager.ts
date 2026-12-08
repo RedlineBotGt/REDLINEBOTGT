@@ -107,7 +107,11 @@ export function setupAvisosSystem(client: Client) {
                 // Los avisos de eventos ya se envían desde el sistema RSVP.
                 // Los avisos de Preinscripcion T3 se envían desde su panel dedicado.
                 // Evitamos duplicarlos en el canal global de avisos.
-                if (normalizedRoleName === 'asistente' || normalizedRoleName.includes('preinscripciont3')) {
+                if (
+                    normalizedRoleName === 'asistente' ||
+                    normalizedRoleName.includes('preinscripciont3') ||
+                    normalizedRoleName === 'gtcup3'
+                ) {
                     continue;
                 }
 
