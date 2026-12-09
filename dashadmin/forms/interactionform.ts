@@ -13,6 +13,8 @@ import {
     handleEditarNuevoTituloModalSubmit,
     handleEditChangeChannelButton,
     handleEditChangeChannelSelect,
+    handleEditPublishedTextButton,
+    handleEditPublishedTextModalSubmit,
     handleEditFinishButton
 } from './formmanager';
 
@@ -43,6 +45,7 @@ export async function handleFormInteractions(interaction: any): Promise<boolean>
             if (await handleEditContinueButton(interaction)) return true;
             if (await handleEditChangeTitleButton(interaction)) return true;
             if (await handleEditChangeChannelButton(interaction)) return true;
+            if (await handleEditPublishedTextButton(interaction)) return true;
             if (await handleEditFinishButton(interaction)) return true;
         }
 
@@ -62,6 +65,7 @@ export async function handleFormInteractions(interaction: any): Promise<boolean>
             if (await handleRenombrarModal(interaction)) return true;
             if (await handleEditarFormModalSubmit(interaction)) return true;
             if (await handleEditarNuevoTituloModalSubmit(interaction)) return true;
+            if (await handleEditPublishedTextModalSubmit(interaction)) return true;
             if (await handleFormPublishTextModal(interaction)) return true;
             if (await handleFormSubmitModal(interaction)) return true;
         }
