@@ -18,7 +18,7 @@ import {
     TextChannel,
     MessageFlags 
 } from 'discord.js';
-import { obtenerFormularios, obtenerFormularioPorTitulo, guardarFormulario } from './formsstorage';
+import { obtenerFormularios, obtenerFormularioPorTitulo, guardarFormulario, guardarPublicacionFormulario } from './formsstorage';
 import { appendSheetData, readSheetData } from '../../dashsheet/sheetsService';
 
 // Mapa temporal para recordar qué formulario y canal de publicación se están configurando durante el flujo de colocación
@@ -207,7 +207,14 @@ export async function handleFormPublishTextModal(interaction: ModalSubmitInterac
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(botonAzul);
 
     await guardarFormulario(interaction.guildId, context.titulo, context.canalRespuestasId, formulario.preguntas, formulario.solicitarLogo);
-    await canalDestinoPubli.send({ embeds: [embed], components: [row] });
+    const mensajePublicado = await canalDestinoPubli.send({ embeds: [embed], components: [row] });
+    await guardarPublicacionFormulario(
+        interaction.guildId,
+        context.titulo,
+        canalDestinoPubli.id,
+        mensajePublicado.id,
+        texto
+    );
     colocationContext.delete(interaction.user.id);
 
     await interaction.reply({
@@ -301,6 +308,30 @@ async function finalizarEnvioFormulario(
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '');
+
+
+    if (tituloNormalizado === 'inscripcion t3') {
+        try {
+            const member = await guild.members.fetch(interaction.user.id).catch(() => null);
+            const nombreDiscord = member?.displayName || interaction.user.globalName || interaction.user.username;
+            const respuesta1 = answers[0] || '';
+            const respuesta2 = answers[1] || '';
+
+            await appendSheetData('i3!A:D', [[
+                nombreDiscord,
+                `<@${interaction.user.id}>`,
+                respuesta1,
+                respuesta2
+            ]]);
+            console.log('✅ [Google Sheets] Inscripción T3 añadida correctamente en i3.');
+        } catch (sheetError) {
+            console.error('❌ Error al guardar la inscripción T3 en Google Sheets:', sheetError);
+            await interaction.editReply({
+                content: '❌ No se pudo guardar tu inscripción en Google Sheets. No se ha confirmado el envío; avisa a Dirección.'
+            });
+            return;
+        }
+    }
 
     if (tituloNormalizado === 'inscripcioncup') {
         try {
