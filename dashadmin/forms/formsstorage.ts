@@ -20,6 +20,9 @@ export interface FormularioData {
     canalRespuestas: string | null;
     preguntas: string[];
     solicitarLogo: boolean;
+    canalPublicacionId?: string | null;
+    mensajePublicacionId?: string | null;
+    textoPublicacion?: string;
 }
 
 export async function obtenerFormularios(guildId: string): Promise<Record<string, FormularioData>> {
@@ -34,7 +37,10 @@ export async function obtenerFormularios(guildId: string): Promise<Record<string
                 titulo: doc.titulo,
                 canalRespuestas: doc.canalRespuestas || null,
                 preguntas: doc.preguntas,
-                solicitarLogo: doc.solicitarLogo === true
+                solicitarLogo: doc.solicitarLogo === true,
+                canalPublicacionId: doc.canalPublicacionId || null,
+                mensajePublicacionId: doc.mensajePublicacionId || null,
+                textoPublicacion: doc.textoPublicacion || ''
             };
         });
         return formularios;
@@ -70,12 +76,30 @@ export async function obtenerFormularioPorTitulo(guildId: string, titulo: string
             titulo: doc.titulo,
             canalRespuestas: doc.canalRespuestas || null,
             preguntas: doc.preguntas,
-            solicitarLogo: doc.solicitarLogo === true
+            solicitarLogo: doc.solicitarLogo === true,
+            canalPublicacionId: doc.canalPublicacionId || null,
+            mensajePublicacionId: doc.mensajePublicacionId || null,
+            textoPublicacion: doc.textoPublicacion || ''
         };
     } catch (error) {
         console.error('❌ Error al buscar formulario en MongoDB:', error);
         return null;
     }
+}
+
+
+export async function guardarPublicacionFormulario(
+    guildId: string,
+    titulo: string,
+    canalPublicacionId: string,
+    mensajePublicacionId: string,
+    textoPublicacion: string
+) {
+    const col = await getCollection();
+    await col.updateOne(
+        { guildId, titulo },
+        { $set: { canalPublicacionId, mensajePublicacionId, textoPublicacion } }
+    );
 }
 
 export async function eliminarFormulario(guildId: string, titulo: string) {
