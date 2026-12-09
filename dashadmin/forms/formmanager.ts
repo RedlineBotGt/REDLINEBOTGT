@@ -12,9 +12,11 @@ import {
     ButtonBuilder, 
     ButtonStyle, 
     ChannelType,
-    MessageFlags 
+    MessageFlags,
+    EmbedBuilder,
+    TextChannel
 } from 'discord.js';
-import { obtenerFormularios, obtenerFormularioPorTitulo, guardarFormulario, eliminarFormulario } from './formsstorage';
+import { obtenerFormularios, obtenerFormularioPorTitulo, guardarFormulario, eliminarFormulario, guardarPublicacionFormulario } from './formsstorage';
 
 // Mapas temporales de sesión para la administración
 export const recentUserForms = new Map<string, string>();
@@ -290,6 +292,7 @@ export async function handleEditarFormModalSubmit(interaction: ModalSubmitIntera
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder().setCustomId('edit_btn_titulo_si').setLabel('Cambiar título').setStyle(ButtonStyle.Primary).setEmoji('✏️'),
         new ButtonBuilder().setCustomId('edit_btn_canal_si').setLabel('Cambiar canal respuestas').setStyle(ButtonStyle.Success).setEmoji('📢'),
+        new ButtonBuilder().setCustomId('edit_btn_texto_publicado').setLabel('Editar texto publicado').setStyle(ButtonStyle.Primary).setEmoji('📝'),
         new ButtonBuilder().setCustomId('edit_btn_titulo_no').setLabel('Finalizar').setStyle(ButtonStyle.Secondary).setEmoji('✔️')
     );
 
@@ -376,6 +379,99 @@ export async function handleEditChangeChannelSelect(interaction: ChannelSelectMe
         components: []
     });
 
+    return true;
+}
+
+
+/** Abre el editor del texto del mensaje que ya está publicado, sin crear otro mensaje. */
+export async function handleEditPublishedTextButton(interaction: ButtonInteraction): Promise<boolean> {
+    if (interaction.customId !== 'edit_btn_texto_publicado') return false;
+
+    const guildId = interaction.guildId;
+    const tituloFormulario = activeEditingForms.get(interaction.user.id);
+    if (!guildId || !tituloFormulario) {
+        await interaction.reply({ content: '❌ No se encontró el formulario que estás editando.', flags: [MessageFlags.Ephemeral] });
+        return true;
+    }
+
+    const formulario = await obtenerFormularioPorTitulo(guildId, tituloFormulario);
+    if (!formulario?.canalPublicacionId || !formulario.mensajePublicacionId) {
+        await interaction.reply({
+            content: '❌ Este formulario no tiene registrado un mensaje publicado. Vuelve a colocarlo desde el panel para poder editar su texto.',
+            flags: [MessageFlags.Ephemeral]
+        });
+        return true;
+    }
+
+    const modal = new ModalBuilder()
+        .setCustomId('modal_editar_texto_publicado_formulario')
+        .setTitle('Editar texto publicado');
+    const input = new TextInputBuilder()
+        .setCustomId('nuevo_texto_publicado')
+        .setLabel('Texto del mensaje')
+        .setStyle(TextInputStyle.Paragraph)
+        .setRequired(false)
+        .setMaxLength(4000)
+        .setValue((formulario.textoPublicacion || '').substring(0, 4000));
+    modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(input));
+    await interaction.showModal(modal);
+    return true;
+}
+
+/** Actualiza el embed del mensaje original y conserva su botón de inscripción. */
+export async function handleEditPublishedTextModalSubmit(interaction: ModalSubmitInteraction): Promise<boolean> {
+    if (interaction.customId !== 'modal_editar_texto_publicado_formulario') return false;
+
+    const guildId = interaction.guildId;
+    const tituloFormulario = activeEditingForms.get(interaction.user.id);
+    if (!guildId || !interaction.guild || !tituloFormulario) {
+        await interaction.reply({ content: '❌ No se encontró el formulario que estás editando.', flags: [MessageFlags.Ephemeral] });
+        return true;
+    }
+
+    const formulario = await obtenerFormularioPorTitulo(guildId, tituloFormulario);
+    if (!formulario?.canalPublicacionId || !formulario.mensajePublicacionId) {
+        await interaction.reply({ content: '❌ No se encuentra el mensaje publicado de este formulario.', flags: [MessageFlags.Ephemeral] });
+        return true;
+    }
+
+    const texto = interaction.fields.getTextInputValue('nuevo_texto_publicado').trim();
+    try {
+        const canal = await interaction.guild.channels.fetch(formulario.canalPublicacionId) as TextChannel | null;
+        if (!canal || !canal.isTextBased()) {
+            await interaction.reply({ content: '❌ No se encuentra el canal donde se publicó el formulario.', flags: [MessageFlags.Ephemeral] });
+            return true;
+        }
+
+        const mensaje = await canal.messages.fetch(formulario.mensajePublicacionId);
+        const embed = mensaje.embeds[0]
+            ? EmbedBuilder.from(mensaje.embeds[0])
+            : new EmbedBuilder().setFooter({ text: interaction.guild.name || 'Servidor' });
+        embed.setDescription(texto || '\u200b');
+
+        await mensaje.edit({
+            embeds: [embed],
+            components: mensaje.components
+        });
+        await guardarPublicacionFormulario(
+            guildId,
+            tituloFormulario,
+            canal.id,
+            mensaje.id,
+            texto
+        );
+
+        await interaction.reply({
+            content: '✅ Texto actualizado en el mensaje que ya estaba publicado. El botón de inscripción se ha conservado.',
+            flags: [MessageFlags.Ephemeral]
+        });
+    } catch (error) {
+        console.error('❌ Error editando el mensaje publicado del formulario:', error);
+        await interaction.reply({
+            content: '❌ No se pudo editar el mensaje publicado. Comprueba que el bot conserva permisos para ver el canal y administrar mensajes.',
+            flags: [MessageFlags.Ephemeral]
+        });
+    }
     return true;
 }
 
