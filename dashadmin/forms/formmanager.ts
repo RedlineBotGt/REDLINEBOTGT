@@ -18,6 +18,26 @@ import {
 } from 'discord.js';
 import { obtenerFormularios, obtenerFormularioPorTitulo, guardarFormulario, eliminarFormulario, guardarPublicacionFormulario } from './formsstorage';
 
+
+/** Localiza también publicaciones anteriores a la incorporación del registro de IDs. */
+async function localizarMensajePublicado(guild: any, tituloFormulario: string): Promise<{ canal: TextChannel; mensaje: any } | null> {
+    const customId = `open_form_${encodeURIComponent(tituloFormulario)}`;
+    const canales = await guild.channels.fetch();
+    for (const canal of canales.values()) {
+        if (!canal || !canal.isTextBased() || !('messages' in canal)) continue;
+        const canalTexto = canal as TextChannel;
+        const mensajes = await canalTexto.messages.fetch({ limit: 100 }).catch(() => null);
+        if (!mensajes) continue;
+        const mensaje = mensajes.find((msg: any) =>
+            msg.components.some((fila: any) =>
+                fila.components.some((componente: any) => componente.customId === customId)
+            )
+        );
+        if (mensaje) return { canal: canalTexto, mensaje };
+    }
+    return null;
+}
+
 // Mapas temporales de sesión para la administración
 export const recentUserForms = new Map<string, string>();
 export const activeEditingForms = new Map<string, string>();
@@ -395,12 +415,24 @@ export async function handleEditPublishedTextButton(interaction: ButtonInteracti
     }
 
     const formulario = await obtenerFormularioPorTitulo(guildId, tituloFormulario);
-    if (!formulario?.canalPublicacionId || !formulario.mensajePublicacionId) {
-        await interaction.reply({
-            content: '❌ Este formulario no tiene registrado un mensaje publicado. Vuelve a colocarlo desde el panel para poder editar su texto.',
-            flags: [MessageFlags.Ephemeral]
-        });
+    if (!formulario) {
+        await interaction.reply({ content: '❌ No se encontró el formulario.', flags: [MessageFlags.Ephemeral] });
         return true;
+    }
+
+    if (!formulario.canalPublicacionId || !formulario.mensajePublicacionId) {
+        const encontrado = await localizarMensajePublicado(interaction.guild, tituloFormulario);
+        if (!encontrado) {
+            await interaction.reply({
+                content: '❌ No he podido localizar el mensaje publicado de este formulario. Comprueba que sigue visible en un canal al que el bot tenga acceso.',
+                flags: [MessageFlags.Ephemeral]
+            });
+            return true;
+        }
+        await guardarPublicacionFormulario(guildId, tituloFormulario, encontrado.canal.id, encontrado.mensaje.id, encontrado.mensaje.embeds[0]?.description || '');
+        formulario.canalPublicacionId = encontrado.canal.id;
+        formulario.mensajePublicacionId = encontrado.mensaje.id;
+        formulario.textoPublicacion = encontrado.mensaje.embeds[0]?.description || '';
     }
 
     const modal = new ModalBuilder()
@@ -430,20 +462,28 @@ export async function handleEditPublishedTextModalSubmit(interaction: ModalSubmi
     }
 
     const formulario = await obtenerFormularioPorTitulo(guildId, tituloFormulario);
-    if (!formulario?.canalPublicacionId || !formulario.mensajePublicacionId) {
-        await interaction.reply({ content: '❌ No se encuentra el mensaje publicado de este formulario.', flags: [MessageFlags.Ephemeral] });
+    if (!formulario) {
+        await interaction.reply({ content: '❌ No se encontró el formulario.', flags: [MessageFlags.Ephemeral] });
         return true;
     }
 
     const texto = interaction.fields.getTextInputValue('nuevo_texto_publicado').trim();
     try {
-        const canal = await interaction.guild.channels.fetch(formulario.canalPublicacionId) as TextChannel | null;
-        if (!canal || !canal.isTextBased()) {
-            await interaction.reply({ content: '❌ No se encuentra el canal donde se publicó el formulario.', flags: [MessageFlags.Ephemeral] });
-            return true;
+        let canal: TextChannel | null = null;
+        let mensaje: any = null;
+        if (formulario.canalPublicacionId && formulario.mensajePublicacionId) {
+            canal = await interaction.guild.channels.fetch(formulario.canalPublicacionId) as TextChannel | null;
+            if (canal) mensaje = await canal.messages.fetch(formulario.mensajePublicacionId).catch(() => null);
         }
-
-        const mensaje = await canal.messages.fetch(formulario.mensajePublicacionId);
+        if (!canal || !mensaje) {
+            const encontrado = await localizarMensajePublicado(interaction.guild, tituloFormulario);
+            if (!encontrado) {
+                await interaction.reply({ content: '❌ No he podido localizar el mensaje publicado de este formulario.', flags: [MessageFlags.Ephemeral] });
+                return true;
+            }
+            canal = encontrado.canal;
+            mensaje = encontrado.mensaje;
+        }
         const embed = mensaje.embeds[0]
             ? EmbedBuilder.from(mensaje.embeds[0])
             : new EmbedBuilder().setFooter({ text: interaction.guild.name || 'Servidor' });
