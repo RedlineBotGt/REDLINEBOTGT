@@ -19,7 +19,7 @@ import {
     MessageFlags 
 } from 'discord.js';
 import { obtenerFormularios, obtenerFormularioPorTitulo, guardarFormulario, guardarPublicacionFormulario } from './formsstorage';
-import { appendSheetData, readSheetData } from '../../dashsheet/sheetsService';
+import { appendSheetData, readSheetData, getSheetData, updateSheetData } from '../../dashsheet/sheetsService';
 
 // Mapa temporal para recordar qué formulario y canal de publicación se están configurando durante el flujo de colocación
 export const colocationContext = new Map<string, { titulo: string; canalPublicacionId: string; canalRespuestasId?: string }>();
@@ -317,7 +317,18 @@ async function finalizarEnvioFormulario(
             const respuesta1 = answers[0] || '';
             const respuesta2 = answers[1] || '';
 
-            await appendSheetData('i3!A:D', [[
+            // Buscar la primera fila realmente vacía desde la fila 2.
+            // No usar values.append: Google puede detectar una tabla más abajo
+            // y colocar la inscripción al final (por ejemplo, en la fila 30).
+            const filasExistentes = await getSheetData('i3!A2:A') || [];
+            const indiceVacio = filasExistentes.findIndex(
+                fila => !String(fila?.[0] ?? '').trim()
+            );
+            const filaDestino = indiceVacio >= 0
+                ? indiceVacio + 2
+                : filasExistentes.length + 2;
+
+            await updateSheetData(`i3!A${filaDestino}:D${filaDestino}`, [[
                 nombreDiscord,
                 `<@${interaction.user.id}>`,
                 respuesta1,
