@@ -22,7 +22,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     // 1. Embed del Panel Principal
     const mainEmbed = new EmbedBuilder()
         .setAuthor({ name: guildName, iconURL: guildIcon })
-        .setTitle('📊 REDLINE GT — Panel Google Sheets (Temporada 2)')
+        .setTitle('📊 REDLINE GT — Panel Google Sheets (Temporada 3)')
         .setDescription('Selecciona una opción para consultar los datos actualizados de la hoja de cálculo:')
         .setColor(0x1b1b1b) // Estética oscura racing
         .setFooter({ text: 'REDLINE GT', iconURL: guildIcon });
