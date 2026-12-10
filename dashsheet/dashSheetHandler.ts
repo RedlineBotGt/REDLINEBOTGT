@@ -103,8 +103,8 @@ export async function handleDashSheetsButton(interaction: ButtonInteraction) {
 
         try {
             if (customId === 'sheets_clasificacion') {
-                titleHeader = '🏆 Clasificación General (T2)';
-                const rawData = (await getSheetData('Tabla2!B8:N')) || [];
+                titleHeader = '🏆 Clasificación General (T3)';
+                const rawData = (await getSheetData('Tabla3!B8:N')) || [];
 
                 const filteredData = rawData
                     .filter(row => row && row[0] !== undefined && String(row[0]).trim() !== '' && row[0] !== 'POS' && row[1] && String(row[1]).trim() !== '')
@@ -131,8 +131,8 @@ export async function handleDashSheetsButton(interaction: ButtonInteraction) {
                 }
             } 
             else if (customId === 'sheets_asistencia') {
-                titleHeader = '📋 Control de Asistencia (T2)';
-                const rawData = (await getSheetData('Ingreso2!AG2:AH')) || [];
+                titleHeader = '📋 Control de Asistencia (T3)';
+                const rawData = (await getSheetData('Ingreso3!AG2:AH')) || [];
 
                 const filteredData = rawData
                     .filter(row => row && row[0] !== undefined && String(row[0]).trim() !== '' && row[0] !== 'PILOTO' && row[1] !== undefined && String(row[1]).trim() !== '')
@@ -153,8 +153,8 @@ export async function handleDashSheetsButton(interaction: ButtonInteraction) {
                 }
             } 
             else if (customId === 'sheets_vr') {
-                titleHeader = '⚡ Vueltas Rápidas (VR) (T2)';
-                const rawData = (await getSheetData('Tabla2!B9:L')) || [];
+                titleHeader = '⚡ Vueltas Rápidas (VR) (T3)';
+                const rawData = (await getSheetData('Tabla3!B9:L')) || [];
 
                 const filteredData = rawData
                     .filter(row => row && row[0] !== undefined && String(row[0]).trim() !== '' && row[1] && String(row[1]).trim() !== '')
@@ -178,8 +178,8 @@ export async function handleDashSheetsButton(interaction: ButtonInteraction) {
                 }
             } 
             else if (customId === 'sheets_pp') {
-                titleHeader = '🎯 Pole Positions (PP) (T2)';
-                const rawData = (await getSheetData('Tabla2!B9:K')) || [];
+                titleHeader = '🎯 Pole Positions (PP) (T3)';
+                const rawData = (await getSheetData('Tabla3!B9:K')) || [];
 
                 const filteredData = rawData
                     .filter(row => row && row[0] !== undefined && String(row[0]).trim() !== '' && row[1] && String(row[1]).trim() !== '')
@@ -231,18 +231,18 @@ export async function handleSheetsJornadaSelect(interaction: StringSelectMenuInt
     const userId = interaction.user.id;
     const numJornada = parseInt(interaction.values[0], 10);
 
-    // Rangos exactos corregidos para cada jornada en Ingreso2 (P:Q)
+    // Rangos exactos corregidos para cada jornada en Ingreso3 (P:Q)
     const jornadaRanges: Record<number, string> = {
-        1: 'Ingreso2!P22:Q40',
-        2: 'Ingreso2!P62:Q80',
-        3: 'Ingreso2!P102:Q120',
-        4: 'Ingreso2!P142:Q160',
-        5: 'Ingreso2!P182:Q200',
-        6: 'Ingreso2!P222:Q240'
+        1: 'Ingreso3!P22:Q40',
+        2: 'Ingreso3!P62:Q80',
+        3: 'Ingreso3!P102:Q120',
+        4: 'Ingreso3!P142:Q160',
+        5: 'Ingreso3!P182:Q200',
+        6: 'Ingreso3!P222:Q240'
     };
 
-    const range = jornadaRanges[numJornada] || 'Ingreso2!P22:Q40';
-    let titleHeader = `🏎️ Puntuación — Jornada ${numJornada} (T2)`;
+    const range = jornadaRanges[numJornada] || 'Ingreso3!P22:Q40';
+    let titleHeader = `🏎️ Puntuación — Jornada ${numJornada} (T3)`;
     let formattedText = '';
 
     try {
