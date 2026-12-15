@@ -300,13 +300,13 @@ async function actualizarEmbedDorsalesT3(
             .filter(valor => /^\d+$/.test(valor));
 
         const embed = new EmbedBuilder()
-            .setTitle('DORSALES INSCRITOS · GTCUP3')
+            .setTitle('DORSALES OCUPADOS')
             .setDescription(dorsales.length ? dorsales.map(numero => `#${numero}`).join('  •  ') : '—');
 
         const mensajes = await canalRespuestas.messages.fetch({ limit: 100 });
         const mensajeExistente = mensajes.find(mensaje =>
             mensaje.author.id === guild.client.user?.id &&
-            mensaje.embeds.some(e => e.title === 'DORSALES INSCRITOS · GTCUP3')
+            mensaje.embeds.some(e => e.title === 'DORSALES OCUPADOS')
         );
 
         if (mensajeExistente) {
@@ -397,11 +397,13 @@ async function finalizarEnvioFormulario(
 
             // Reescribir el mismo embed con los dorsales de la pregunta 2.
             try {
-                const canalInscripciones = await guild.channels.fetch(formulario.canalRespuestas) as TextChannel | null;
-                if (canalInscripciones?.isTextBased() && 'messages' in canalInscripciones) {
-                    await actualizarEmbedDorsalesT3(guild, canalInscripciones);
+                const canalFormulario = formulario.canalPublicacionId
+                    ? await guild.channels.fetch(formulario.canalPublicacionId) as TextChannel | null
+                    : null;
+                if (canalFormulario?.isTextBased() && 'messages' in canalFormulario) {
+                    await actualizarEmbedDorsalesT3(guild, canalFormulario);
                 } else {
-                    console.warn('⚠️ [GTCUP3] No se encontró el canal de inscripciones para actualizar los dorsales.');
+                    console.warn('⚠️ [GTCUP3] No se encontró el canal donde está publicado el formulario para actualizar los dorsales.');
                 }
             } catch (embedError) {
                 console.error('❌ Error actualizando el embed de dorsales GTCUP3:', embedError);
