@@ -19,7 +19,7 @@ import {
     MessageFlags 
 } from 'discord.js';
 import { obtenerFormularios, obtenerFormularioPorTitulo, guardarFormulario, guardarPublicacionFormulario } from './formsstorage';
-import { appendSheetData, readSheetData, getSheetData, updateSheetData } from '../../dashsheet/sheetsService';
+import { appendSheetData, getSheetData, updateSheetData } from '../../dashsheet/sheetsService';
 
 // Mapa temporal para recordar qué formulario y canal de publicación se están configurando durante el flujo de colocación
 export const colocationContext = new Map<string, { titulo: string; canalPublicacionId: string; canalRespuestasId?: string }>();
@@ -284,6 +284,48 @@ export async function handleFormButtonClick(interaction: ButtonInteraction): Pro
     return true;
 }
 
+const actualizacionesDorsalesT3 = new Map<string, Promise<void>>();
+
+async function actualizarEmbedDorsalesT3(
+    guild: NonNullable<ModalSubmitInteraction['guild']>,
+    canalRespuestas: TextChannel
+): Promise<void> {
+    const clave = `${guild.id}:inscripcion-t3`;
+    const anterior = actualizacionesDorsalesT3.get(clave) || Promise.resolve();
+
+    const actualizacion = anterior.catch(() => undefined).then(async () => {
+        const filas = await getSheetData('i3!D2:D') || [];
+        const dorsales = filas
+            .map(fila => String(fila?.[0] ?? '').trim().replace(/^#/, '').trim())
+            .filter(valor => /^\\d+$/.test(valor));
+
+        const embed = new EmbedBuilder()
+            .setTitle('DORSALES INSCRITOS · GTCUP3')
+            .setDescription(dorsales.length ? dorsales.map(numero => `#${numero}`).join('  •  ') : '—');
+
+        const mensajes = await canalRespuestas.messages.fetch({ limit: 100 });
+        const mensajeExistente = mensajes.find(mensaje =>
+            mensaje.author.id === guild.client.user?.id &&
+            mensaje.embeds.some(e => e.title === 'DORSALES INSCRITOS · GTCUP3')
+        );
+
+        if (mensajeExistente) {
+            await mensajeExistente.edit({ embeds: [embed] });
+        } else {
+            await canalRespuestas.send({ embeds: [embed] });
+        }
+    });
+
+    actualizacionesDorsalesT3.set(clave, actualizacion);
+    try {
+        await actualizacion;
+    } finally {
+        if (actualizacionesDorsalesT3.get(clave) === actualizacion) {
+            actualizacionesDorsalesT3.delete(clave);
+        }
+    }
+}
+
 async function finalizarEnvioFormulario(
     interaction: ModalSubmitInteraction | ButtonInteraction,
     formulario: Awaited<ReturnType<typeof obtenerFormularioPorTitulo>>,
@@ -335,6 +377,35 @@ async function finalizarEnvioFormulario(
                 respuesta2
             ]]);
             console.log('✅ [Google Sheets] Inscripción T3 añadida correctamente en i3.');
+
+            // Asignar GTCUP3 únicamente si el piloto todavía no tiene ese rol.
+            try {
+                const rolGtCup3 = guild.roles.cache.find(
+                    rol => rol.name.trim().toLowerCase() === 'gtcup3'
+                );
+                if (!member) {
+                    console.warn('⚠️ [Roles] No se pudo obtener el miembro para asignar GTCUP3.');
+                } else if (!rolGtCup3) {
+                    console.warn('⚠️ [Roles] No se encontró el rol "GTCUP3" en el servidor.');
+                } else if (!member.roles.cache.has(rolGtCup3.id)) {
+                    await member.roles.add(rolGtCup3);
+                    console.log(`🏷️ [Roles] Rol @${rolGtCup3.name} asignado a ${interaction.user.username}.`);
+                }
+            } catch (roleError) {
+                console.error('❌ Error asignando el rol @GTCUP3:', roleError);
+            }
+
+            // Reescribir el mismo embed con los dorsales de la pregunta 2.
+            try {
+                const canalInscripciones = await guild.channels.fetch(formulario.canalRespuestas) as TextChannel | null;
+                if (canalInscripciones?.isTextBased() && 'messages' in canalInscripciones) {
+                    await actualizarEmbedDorsalesT3(guild, canalInscripciones);
+                } else {
+                    console.warn('⚠️ [GTCUP3] No se encontró el canal de inscripciones para actualizar los dorsales.');
+                }
+            } catch (embedError) {
+                console.error('❌ Error actualizando el embed de dorsales GTCUP3:', embedError);
+            }
         } catch (sheetError) {
             console.error('❌ Error al guardar la inscripción T3 en Google Sheets:', sheetError);
             await interaction.editReply({
@@ -379,7 +450,7 @@ async function finalizarEnvioFormulario(
             }
 
             try {
-                const sheetRows = await readSheetData('Inscripción!A:E');
+                const sheetRows = await getSheetData('Inscripción!A:E');
                 if (sheetRows && sheetRows.length > 0) {
                     let listaTexto = '🏁 **LISTA OFICIAL DE INSCRITOS (GtCup2)**\n\n';
                     sheetRows.forEach((row, idx) => {
