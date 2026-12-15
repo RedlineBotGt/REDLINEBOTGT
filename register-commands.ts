@@ -14,7 +14,6 @@ import { data as transCommand } from './commands/trans';
 import { data as titularesCommand } from './commands/titulares';
 import { data as reservasCommand } from './commands/reservas';
 import { data as eloCommand } from './commands/elo';
-import { data as configurarApodosCommand } from './commands/configurar-apodos';
 
 // Servidor donde estaban publicados los comandos exclusivos de LCS.
 const LCS_GUILD_ID = '1564967606295732304';
@@ -36,8 +35,7 @@ const globalCommands = [
     transCommand,
     titularesCommand,
     reservasCommand,
-    eloCommand,
-    configurarApodosCommand
+    eloCommand
 ].map(command => {
     if (!command || typeof command.toJSON !== 'function') {
         throw new Error(
