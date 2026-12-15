@@ -297,7 +297,7 @@ async function actualizarEmbedDorsalesT3(
         const filas = await getSheetData('i3!D2:D') || [];
         const dorsales = filas
             .map(fila => String(fila?.[0] ?? '').trim().replace(/^#/, '').trim())
-            .filter(valor => /^\\d+$/.test(valor));
+            .filter(valor => /^\d+$/.test(valor));
 
         const embed = new EmbedBuilder()
             .setTitle('DORSALES INSCRITOS · GTCUP3')
