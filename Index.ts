@@ -98,6 +98,7 @@ import * as transCommand from './commands/trans';
 import * as titularesCommand from './commands/titulares';
 import * as reservasCommand from './commands/reservas';
 import * as eloCommand from './commands/elo';
+import * as configurarApodosCommand from './commands/configurar-apodos';
 import * as dashSheetsCommand from './dashsheet/dashsheet';
 import * as clasificacionCommand from './commands/clasificacion';
 import * as dashAdminCommand from './dashadmin/dashadmin';
@@ -190,6 +191,7 @@ const commandsList = [
     titularesCommand,
     reservasCommand,
     eloCommand,
+    configurarApodosCommand,
     dashSheetsCommand,
     clasificacionCommand,
     dashAdminCommand
