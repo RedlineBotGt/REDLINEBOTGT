@@ -47,7 +47,7 @@ export function setupWelcomeSystem(client: Client) {
 
             // Traducción y limpieza de tags dinámicos
             const formattedText = config.text
-                .replace(/{user}/g, `<@${member.id}>`)
+                .replace(/{user}/g, member.displayName)
                 .replace(/{server}/g, member.guild.name)
                 .replace(/{avatar}/g, '') // Oculta la etiqueta de texto para que luzca la imagen en miniatura
                 .replace(/{memberCount}/g, member.guild.memberCount.toString())
@@ -61,7 +61,12 @@ export function setupWelcomeSystem(client: Client) {
                 .setFooter({ text: member.guild.name, iconURL: member.guild.iconURL() || undefined })
                 .setTimestamp();
 
-            await channel.send({ content: `<@${member.id}>`, embeds: [embed] });
+            await channel.send({
+                content: `<@${member.id}>`,
+                embeds: [embed],
+                // Las menciones se notifican desde el contenido del mensaje, no desde el embed.
+                allowedMentions: { users: [member.id] }
+            });
         } catch (error) {
             console.error('❌ Error en el evento guildMemberAdd:', error);
         }
