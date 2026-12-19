@@ -1,113 +1,138 @@
-
 import {
   SlashCommandBuilder,
   ChatInputCommandInteraction,
+  StringSelectMenuInteraction,
+  ActionRowBuilder,
+  StringSelectMenuBuilder,
   EmbedBuilder
 } from 'discord.js';
 
 import { getSheetData } from '../utils/sheetsService';
 
-const ROLE_ID = '1561657316284309534';
+const ELO_SHEET = 'elo3';
+
+const OPTIONS = [
+  { label: 'Prequalificación 3 (PQ3)', value: 'pq3', variation: 'H', elo: 'I' },
+  { label: 'Jornada 1', value: 'j1', variation: 'O', elo: 'P' },
+  { label: 'Jornada 2', value: 'j2', variation: 'V', elo: 'W' },
+  { label: 'Jornada 3', value: 'j3', variation: 'AC', elo: 'AD' },
+  { label: 'Jornada 4', value: 'j4', variation: 'AJ', elo: 'AK' },
+  { label: 'Jornada 5', value: 'j5', variation: 'AQ', elo: 'AR' },
+  { label: 'Jornada 6', value: 'j6', variation: 'AX', elo: 'AY' },
+  { label: 'Jornada 7', value: 'j7', variation: 'BE', elo: 'BF' },
+  { label: 'Jornada 8', value: 'j8', variation: 'BL', elo: 'BM' },
+  { label: 'ELO final', value: 'final', variation: 'BO', elo: 'BP' }
+] as const;
 
 export const data = new SlashCommandBuilder()
   .setName('elo')
-  .setDescription('Muestra el ranking de ELO actualizado');
+  .setDescription('Consulta la variación y el ELO de cada jornada');
 
 export async function execute(interaction: ChatInputCommandInteraction) {
-  await interaction.deferReply();
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('elo_select_jornada')
+    .setPlaceholder('Selecciona una jornada')
+    .addOptions(
+      OPTIONS.map(option => ({
+        label: option.label,
+        value: option.value
+      }))
+    );
+
+  const row = new ActionRowBuilder<StringSelectMenuBuilder>()
+    .addComponents(menu);
+
+  await interaction.reply({
+    content: '🏁 **CONSULTA DE ELO**\nSelecciona la jornada que quieres consultar:',
+    components: [row],
+    ephemeral: true
+  });
+}
+
+export async function handleEloSelectMenu(
+  interaction: StringSelectMenuInteraction
+): Promise<boolean> {
+  if (interaction.customId !== 'elo_select_jornada') {
+    return false;
+  }
+
+  await interaction.deferUpdate();
 
   try {
-    // Buscar la última jornada con datos en G2:N
-    const journeyData = await getSheetData('ELO!G2:N');
+    const selected = OPTIONS.find(option => option.value === interaction.values[0]);
 
-    let lastColumnIndex = -1;
-
-    if (journeyData && journeyData.length > 0) {
-      for (const row of journeyData) {
-        for (let i = 0; i < 8; i++) {
-          const value = String(row[i] ?? '').trim();
-
-          if (value !== '') {
-            lastColumnIndex = Math.max(lastColumnIndex, i);
-          }
-        }
-      }
+    if (!selected) {
+      await interaction.editReply({
+        content: '❌ La jornada seleccionada no es válida.',
+        embeds: [],
+        components: []
+      });
+      return true;
     }
 
-    // Obtener el nombre de la jornada desde la fila 1
-    const headers = await getSheetData('ELO!G1:N1');
-    const headerRow = headers?.[0] ?? [];
+    const [names, values] = await Promise.all([
+      getSheetData(`${ELO_SHEET}!B2:B`),
+      getSheetData(`${ELO_SHEET}!${selected.variation}2:${selected.elo}`)
+    ]);
 
-    const weekName =
-      lastColumnIndex >= 0
-        ? String(headerRow[lastColumnIndex] ?? '').trim() || 'GENERAL'
-        : 'GENERAL';
+    const rows = (names || [])
+      .map((row, index) => {
+        const pilot = String(row[0] ?? '').trim();
+        const variation = String(values?.[index]?.[0] ?? '').trim();
+        const elo = String(values?.[index]?.[1] ?? '').trim();
 
-    // Obtener el ranking ordenado por ELO total
-    const pilots = await getSheetData('ELO!Q2:AA');
+        return { pilot, variation, elo };
+      })
+      .filter(row => row.pilot !== '' && (row.variation !== '' || row.elo !== ''))
+      .sort((a, b) => {
+        const eloA = Number(a.elo.replace(',', '.')) || 0;
+        const eloB = Number(b.elo.replace(',', '.')) || 0;
+        return eloB - eloA;
+      });
 
-    if (!pilots || pilots.length === 0) {
-      await interaction.editReply(
-        '⚠️ No hay datos disponibles en el ranking ELO.'
-      );
-      return;
+    if (rows.length === 0) {
+      await interaction.editReply({
+        content: `⚠️ No hay datos disponibles para **${selected.label}** en la hoja ${ELO_SHEET}.`,
+        embeds: [],
+        components: []
+      });
+      return true;
     }
 
-    // Filtrar filas con piloto y ELO total
-    const validPilots = pilots.filter(row => {
-      const driver = String(row[0] ?? '').trim();
-      const elo = String(row[10] ?? '').trim();
-
-      return driver !== '' && elo !== '';
-    });
-
-    if (validPilots.length === 0) {
-      await interaction.editReply(
-        '⚠️ No hay pilotos disponibles en el ranking ELO.'
-      );
-      return;
-    }
-
-    // Crear ranking con columnas alineadas para móvil
     const lines = [
-      `${'POS'.padEnd(4)}${'PILOTO'.padEnd(19)}${'ELO'.padStart(5)}`,
-      ...validPilots.map((row, index) => {
-        const position = String(index + 1).padStart(2, ' ');
-        const driver = String(row[0]).trim().slice(0, 18);
-        const elo = String(row[10]).trim();
-
-        return `${position.padEnd(4)}${driver.padEnd(19)}${elo.padStart(5)}`;
+      `${'POS'.padEnd(4)}${'PILOTO'.padEnd(19)}${'VAR'.padStart(6)}${'ELO'.padStart(7)}`,
+      ...rows.map((row, index) => {
+        const variationNumber = Number(row.variation.replace(',', '.'));
+        const variation = row.variation === ''
+          ? '—'
+          : Number.isFinite(variationNumber)
+            ? `${variationNumber > 0 ? '+' : ''}${variationNumber}`
+            : row.variation;
+        return `${String(index + 1).padEnd(4)}${row.pilot.slice(0, 18).padEnd(19)}${variation.padStart(6)}${(row.elo || '—').padStart(7)}`;
       })
     ];
 
-    // Crear Embed limpio
     const embed = new EmbedBuilder()
       .setColor(0xD71920)
-      .setTitle(`🏆 RANKING ELO | ${weekName}`)
-      .setDescription([
-        '```text',
-        ...lines,
-        '```'
-      ].join('\n'))
-      .setFooter({
-        text: 'REDLINE GT • Clasificación ELO'
-      })
+      .setTitle(`🏆 ELO | ${selected.label.toUpperCase()}`)
+      .setDescription(['```text', ...lines, '```'].join('\n'))
+      .setFooter({ text: 'REDLINE GT • Clasificación ELO' })
       .setTimestamp();
 
-    // Publicar ranking y mencionar el rol
     await interaction.editReply({
-      content: `<@&${ROLE_ID}>`,
+      content: '',
       embeds: [embed],
-      allowedMentions: {
-        roles: [ROLE_ID]
-      }
+      components: []
     });
 
   } catch (error) {
-    console.error('[ELO] Error:', error);
-
-    await interaction.editReply(
-      '❌ Error al obtener el ranking ELO de Google Sheets.'
-    );
+    console.error('[ELO] Error al consultar la jornada:', error);
+    await interaction.editReply({
+      content: '❌ Error al obtener los datos de ELO de Google Sheets.',
+      embeds: [],
+      components: []
+    });
   }
+
+  return true;
 }
