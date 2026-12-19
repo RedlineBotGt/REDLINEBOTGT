@@ -2,8 +2,11 @@ import {
   SlashCommandBuilder,
   ChatInputCommandInteraction,
   StringSelectMenuInteraction,
+  ButtonInteraction,
   ActionRowBuilder,
   StringSelectMenuBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   EmbedBuilder
 } from 'discord.js';
 
@@ -28,6 +31,50 @@ export const data = new SlashCommandBuilder()
   .setName('elo')
   .setDescription('Consulta la variación y el ELO de cada jornada');
 
+async function buildEloEmbed(selected: typeof OPTIONS[number]): Promise<EmbedBuilder | null> {
+  const [names, values] = await Promise.all([
+    getSheetData(`${ELO_SHEET}!A2:A`),
+    getSheetData(`${ELO_SHEET}!${selected.variation}2:${selected.elo}`)
+  ]);
+
+  const rows = (names || [])
+    .map((row, index) => {
+      const pilot = String(row[0] ?? '').trim();
+      const variation = String(values?.[index]?.[0] ?? '').trim();
+      const elo = String(values?.[index]?.[1] ?? '').trim();
+
+      return { pilot, variation, elo };
+    })
+    .filter(row => row.pilot !== '' && (row.variation !== '' || row.elo !== ''))
+    .sort((a, b) => {
+      const eloA = Number(a.elo.replace(',', '.')) || 0;
+      const eloB = Number(b.elo.replace(',', '.')) || 0;
+      return eloB - eloA;
+    });
+
+  if (rows.length === 0) return null;
+
+  const lines = [
+    `${'POS'.padEnd(4)}${'PILOTO'.padEnd(19)}${'VAR'.padStart(6)}${'ELO'.padStart(7)}`,
+    ...rows.map((row, index) => {
+      const variationNumber = Number(row.variation.replace(',', '.'));
+      const variation = row.variation === ''
+        ? '—'
+        : Number.isFinite(variationNumber)
+          ? `${variationNumber > 0 ? '+' : ''}${variationNumber}`
+          : row.variation;
+      return `${String(index + 1).padEnd(4)}${row.pilot.slice(0, 18).padEnd(19)}${variation.padStart(6)}${(row.elo || '—').padStart(7)}`;
+    })
+  ];
+
+  return new EmbedBuilder()
+    .setColor(0xD71920)
+    .setTitle(`🏆 ELO | ${selected.label.toUpperCase()}`)
+    .setDescription(['\`\`\`text', ...lines, '\`\`\`'].join('\\n'))
+    .setFooter({ text: 'REDLINE GT • Clasificación ELO' })
+    .setTimestamp();
+}
+
 export async function execute(interaction: ChatInputCommandInteraction) {
   const menu = new StringSelectMenuBuilder()
     .setCustomId('elo_select_jornada')
@@ -43,7 +90,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     .addComponents(menu);
 
   await interaction.reply({
-    content: '🏁 **CONSULTA DE ELO**\nSelecciona la jornada que quieres consultar:',
+    content: '🏁 **CONSULTA DE ELO**\\nSelecciona la jornada que quieres consultar:',
     components: [row],
     ephemeral: true
   });
@@ -52,9 +99,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
 export async function handleEloSelectMenu(
   interaction: StringSelectMenuInteraction
 ): Promise<boolean> {
-  if (interaction.customId !== 'elo_select_jornada') {
-    return false;
-  }
+  if (interaction.customId !== 'elo_select_jornada') return false;
 
   await interaction.deferUpdate();
 
@@ -70,27 +115,9 @@ export async function handleEloSelectMenu(
       return true;
     }
 
-    const [names, values] = await Promise.all([
-      getSheetData(`${ELO_SHEET}!A2:A`),
-      getSheetData(`${ELO_SHEET}!${selected.variation}2:${selected.elo}`)
-    ]);
+    const embed = await buildEloEmbed(selected);
 
-    const rows = (names || [])
-      .map((row, index) => {
-        const pilot = String(row[0] ?? '').trim();
-        const variation = String(values?.[index]?.[0] ?? '').trim();
-        const elo = String(values?.[index]?.[1] ?? '').trim();
-
-        return { pilot, variation, elo };
-      })
-      .filter(row => row.pilot !== '' && (row.variation !== '' || row.elo !== ''))
-      .sort((a, b) => {
-        const eloA = Number(a.elo.replace(',', '.')) || 0;
-        const eloB = Number(b.elo.replace(',', '.')) || 0;
-        return eloB - eloA;
-      });
-
-    if (rows.length === 0) {
+    if (!embed) {
       await interaction.editReply({
         content: `⚠️ No hay datos disponibles para **${selected.label}** en la hoja ${ELO_SHEET}.`,
         embeds: [],
@@ -99,36 +126,93 @@ export async function handleEloSelectMenu(
       return true;
     }
 
-    const lines = [
-      `${'POS'.padEnd(4)}${'PILOTO'.padEnd(19)}${'VAR'.padStart(6)}${'ELO'.padStart(7)}`,
-      ...rows.map((row, index) => {
-        const variationNumber = Number(row.variation.replace(',', '.'));
-        const variation = row.variation === ''
-          ? '—'
-          : Number.isFinite(variationNumber)
-            ? `${variationNumber > 0 ? '+' : ''}${variationNumber}`
-            : row.variation;
-        return `${String(index + 1).padEnd(4)}${row.pilot.slice(0, 18).padEnd(19)}${variation.padStart(6)}${(row.elo || '—').padStart(7)}`;
-      })
-    ];
-
-    const embed = new EmbedBuilder()
-      .setColor(0xD71920)
-      .setTitle(`🏆 ELO | ${selected.label.toUpperCase()}`)
-      .setDescription(['```text', ...lines, '```'].join('\n'))
-      .setFooter({ text: 'REDLINE GT • Clasificación ELO' })
-      .setTimestamp();
+    const buttons = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`elo_publish_yes:${selected.value}`)
+        .setLabel('Sí, publicar')
+        .setStyle(ButtonStyle.Success),
+      new ButtonBuilder()
+        .setCustomId('elo_publish_no')
+        .setLabel('No')
+        .setStyle(ButtonStyle.Secondary)
+    );
 
     await interaction.editReply({
-      content: '',
+      content: '¿Quieres publicar esta clasificación en el canal?',
       embeds: [embed],
-      components: []
+      components: [buttons]
     });
-
   } catch (error) {
     console.error('[ELO] Error al consultar la jornada:', error);
     await interaction.editReply({
       content: '❌ Error al obtener los datos de ELO de Google Sheets.',
+      embeds: [],
+      components: []
+    });
+  }
+
+  return true;
+}
+
+export async function handleEloPublishButton(
+  interaction: ButtonInteraction
+): Promise<boolean> {
+  if (interaction.customId === 'elo_publish_no') {
+    await interaction.update({
+      content: 'Consulta finalizada. No se ha publicado.',
+      embeds: [],
+      components: []
+    });
+    return true;
+  }
+
+  if (!interaction.customId.startsWith('elo_publish_yes:')) return false;
+
+  const selectedValue = interaction.customId.split(':')[1];
+  const selected = OPTIONS.find(option => option.value === selectedValue);
+
+  if (!selected) {
+    await interaction.update({
+      content: '❌ La selección ya no es válida.',
+      embeds: [],
+      components: []
+    });
+    return true;
+  }
+
+  await interaction.deferUpdate();
+
+  try {
+    const embed = await buildEloEmbed(selected);
+
+    if (!embed) {
+      await interaction.editReply({
+        content: '⚠️ No hay datos disponibles para publicar.',
+        embeds: [],
+        components: []
+      });
+      return true;
+    }
+
+    if (!interaction.channel || !('send' in interaction.channel)) {
+      await interaction.editReply({
+        content: '❌ No se puede publicar en este canal.',
+        embeds: [],
+        components: []
+      });
+      return true;
+    }
+
+    await interaction.channel.send({ embeds: [embed] });
+    await interaction.editReply({
+      content: '✅ Clasificación publicada en el canal.',
+      embeds: [],
+      components: []
+    });
+  } catch (error) {
+    console.error('[ELO] Error al publicar la clasificación:', error);
+    await interaction.editReply({
+      content: '❌ No se pudo publicar la clasificación.',
       embeds: [],
       components: []
     });
