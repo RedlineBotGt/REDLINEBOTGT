@@ -54,25 +54,39 @@ async function buildEloEmbed(selected: typeof OPTIONS[number]): Promise<EmbedBui
 
   if (rows.length === 0) return null;
 
-  const lines = [
-    `${'POS'.padEnd(4)}${'PILOTO'.padEnd(19)}${'VAR'.padStart(6)}${'ELO'.padStart(7)}`,
-    ...rows.map((row, index) => {
-      const variationNumber = Number(row.variation.replace(',', '.'));
-      const variation = row.variation === ''
-        ? '—'
-        : Number.isFinite(variationNumber)
-          ? `${variationNumber > 0 ? '+' : ''}${variationNumber}`
-          : row.variation;
-      return `${String(index + 1).padEnd(4)}${row.pilot.slice(0, 18).padEnd(19)}${variation.padStart(6)}${(row.elo || '—').padStart(7)}`;
-    })
-  ];
+  const variations = rows.map(row => {
+    const number = Number(row.variation.replace(',', '.'));
+    return row.variation === ''
+      ? '—'
+      : Number.isFinite(number)
+        ? `${number > 0 ? '+' : ''}${number}`
+        : row.variation;
+  });
 
-  return new EmbedBuilder()
+  const embed = new EmbedBuilder()
     .setColor(0xD71920)
     .setTitle(`🏆 ELO | ${selected.label.toUpperCase()}`)
-    .setDescription(['```text', ...lines, '```'].join('\n'))
+    .addFields(
+      {
+        name: 'PILOTO',
+        value: rows.map(row => row.pilot).join('\\n'),
+        inline: true
+      },
+      {
+        name: 'VAR',
+        value: variations.join('\\n'),
+        inline: true
+      },
+      {
+        name: selected.value === 'final' ? 'ELO FINAL' : `ELO ${selected.label.toUpperCase()}`,
+        value: rows.map(row => row.elo || '—').join('\\n'),
+        inline: true
+      }
+    )
     .setFooter({ text: 'REDLINE GT • Clasificación ELO' })
     .setTimestamp();
+
+  return embed;
 }
 
 export async function execute(interaction: ChatInputCommandInteraction) {
