@@ -54,7 +54,7 @@ async function buildEloEmbed(selected: typeof OPTIONS[number]): Promise<EmbedBui
 
   if (rows.length === 0) return null;
 
-  const formattedRows = rows.map(row => {
+  const formattedRows = rows.map((row, index) => {
     const number = Number(row.variation.replace(',', '.'));
     const variation = row.variation === ''
       ? '—'
@@ -62,20 +62,31 @@ async function buildEloEmbed(selected: typeof OPTIONS[number]): Promise<EmbedBui
         ? `${number > 0 ? '+' : ''}${number}`
         : row.variation;
 
-    return { pilot: row.pilot, variation, elo: row.elo || '—' };
+    return {
+      position: String(index + 1),
+      pilot: row.pilot,
+      variation,
+      elo: row.elo || '—'
+    };
   });
 
-  const maxPilot = Math.max(6, ...formattedRows.map(row => row.pilot.length));
-  const maxVariation = Math.max(3, ...formattedRows.map(row => row.variation.length));
-  const header = `${'PILOTO'.padEnd(maxPilot)} | ${'VAR'.padStart(maxVariation)} | ${(selected.value === 'final' ? 'ELO FINAL' : `ELO ${selected.label.toUpperCase()}`).padStart(9)}`;
+  // Mismo formato monoespaciado que la clasificación anterior: POS | PILOTO | VAR | ELO.
+  const posWidth = Math.max(3, String(formattedRows.length).length);
+  const pilotWidth = Math.max(6, ...formattedRows.map(row => row.pilot.length));
+  const varWidth = Math.max(3, ...formattedRows.map(row => row.variation.length));
+  const eloTitle = selected.value === 'final'
+    ? 'ELO FINAL'
+    : `ELO ${selected.label.toUpperCase()}`;
+
+  const header = `${'POS'.padStart(posWidth)} ${'PILOTO'.padEnd(pilotWidth)} ${'VAR'.padStart(varWidth)} ${eloTitle}`;
   const lines = formattedRows.map(row =>
-    `${row.pilot.padEnd(maxPilot)} | ${row.variation.padStart(maxVariation)} | ${row.elo.padStart(9)}`
+    `${row.position.padStart(posWidth)} ${row.pilot.padEnd(pilotWidth)} ${row.variation.padStart(varWidth)} ${row.elo.padStart(eloTitle.length)}`
   );
 
   const embed = new EmbedBuilder()
     .setColor(0xD71920)
     .setTitle(`🏆 ELO | ${selected.label.toUpperCase()}`)
-    .setDescription(['\`\`\`text', header, ...lines, '\`\`\`'].join('\\n'))
+    .setDescription(['```text', header, ...lines, '```'].join('\n'))
     .setFooter({ text: 'REDLINE GT • Clasificación ELO' })
     .setTimestamp();
 
