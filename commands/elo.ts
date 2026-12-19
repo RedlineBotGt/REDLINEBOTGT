@@ -71,7 +71,7 @@ export async function handleEloSelectMenu(
     }
 
     const [names, values] = await Promise.all([
-      getSheetData(`${ELO_SHEET}!B2:B`),
+      getSheetData(`${ELO_SHEET}!A2:A`),
       getSheetData(`${ELO_SHEET}!${selected.variation}2:${selected.elo}`)
     ]);
 
