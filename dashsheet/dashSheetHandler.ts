@@ -79,7 +79,7 @@ export async function handleDashSheetsButton(interaction: ButtonInteraction) {
             .setCustomId('sheets_select_jornada')
             .setPlaceholder('🏁 Selecciona la Jornada que deseas consultar...');
 
-        for (let i = 1; i <= 6; i++) {
+        for (let i = 1; i <= 8; i++) {
             selectJornada.addOptions({
                 label: `Jornada ${i}`,
                 value: `${i}`,
@@ -104,7 +104,7 @@ export async function handleDashSheetsButton(interaction: ButtonInteraction) {
         try {
             if (customId === 'sheets_clasificacion') {
                 titleHeader = '🏆 Clasificación General (T3)';
-                const rawData = (await getSheetData('Tabla3!B8:N')) || [];
+                const rawData = (await getSheetData('Tabla3!B8:P')) || [];
 
                 const filteredData = rawData
                     .filter(row => row && row[0] !== undefined && String(row[0]).trim() !== '' && row[0] !== 'POS' && row[1] && String(row[1]).trim() !== '')
@@ -112,7 +112,7 @@ export async function handleDashSheetsButton(interaction: ButtonInteraction) {
                         String(row[0] || '').trim(), // Pos
                         String(row[1] || '').trim(), // Piloto
                         String(row[2] || '').trim(), // Coche/Num
-                        String(row[12] || '0').trim() // Puntos totales (Columna N)
+                        String(row[14] || '0').trim() // Puntos totales (Columna P)
                     ]);
 
                 if (filteredData.length > 0) {
@@ -132,7 +132,7 @@ export async function handleDashSheetsButton(interaction: ButtonInteraction) {
             } 
             else if (customId === 'sheets_asistencia') {
                 titleHeader = '📋 Control de Asistencia (T3)';
-                const rawData = (await getSheetData('Ingreso3!AG2:AH')) || [];
+                const rawData = (await getSheetData('Ingreso3!AW4:AX')) || [];
 
                 const filteredData = rawData
                     .filter(row => row && row[0] !== undefined && String(row[0]).trim() !== '' && row[0] !== 'PILOTO' && row[1] !== undefined && String(row[1]).trim() !== '')
@@ -154,14 +154,14 @@ export async function handleDashSheetsButton(interaction: ButtonInteraction) {
             } 
             else if (customId === 'sheets_vr') {
                 titleHeader = '⚡ Vueltas Rápidas (VR) (T3)';
-                const rawData = (await getSheetData('Tabla3!B9:L')) || [];
+                const rawData = (await getSheetData('Tabla3!B9:N')) || [];
 
                 const filteredData = rawData
                     .filter(row => row && row[0] !== undefined && String(row[0]).trim() !== '' && row[1] && String(row[1]).trim() !== '')
                     .map(row => [
                         String(row[0] || '').trim(), // Pos
                         String(row[1] || '').trim(), // Piloto
-                        String(row[10] || '').trim() // VR (Columna L)
+                        String(row[12] || '').trim() // VR (Columna N)
                     ]);
 
                 if (filteredData.length > 0) {
@@ -179,14 +179,14 @@ export async function handleDashSheetsButton(interaction: ButtonInteraction) {
             } 
             else if (customId === 'sheets_pp') {
                 titleHeader = '🎯 Pole Positions (PP) (T3)';
-                const rawData = (await getSheetData('Tabla3!B9:K')) || [];
+                const rawData = (await getSheetData('Tabla3!B9:M')) || [];
 
                 const filteredData = rawData
                     .filter(row => row && row[0] !== undefined && String(row[0]).trim() !== '' && row[1] && String(row[1]).trim() !== '')
                     .map(row => [
                         String(row[0] || '').trim(), // Pos
                         String(row[1] || '').trim(), // Piloto
-                        String(row[9] || '').trim()  // PP (Columna K)
+                        String(row[11] || '').trim()  // PP (Columna M)
                     ]);
 
                 if (filteredData.length > 0) {
@@ -215,7 +215,7 @@ export async function handleDashSheetsButton(interaction: ButtonInteraction) {
     }
 }
 
-// 🛡️ Manejador para la selección de la jornada (J1 a J6) con el 1º en verde brillante (ANSI)
+// 🛡️ Manejador para la selección de la jornada (J1 a J8) con el 1º en verde brillante (ANSI)
 export async function handleSheetsJornadaSelect(interaction: StringSelectMenuInteraction) {
     if (!interaction.guild) return;
 
@@ -238,7 +238,9 @@ export async function handleSheetsJornadaSelect(interaction: StringSelectMenuInt
         3: 'Ingreso3!P102:Q120',
         4: 'Ingreso3!P142:Q160',
         5: 'Ingreso3!P182:Q200',
-        6: 'Ingreso3!P222:Q240'
+        6: 'Ingreso3!P222:Q240',
+        7: 'Ingreso3!P262:Q280',
+        8: 'Ingreso3!P302:Q320'
     };
 
     const range = jornadaRanges[numJornada] || 'Ingreso3!P22:Q40';
