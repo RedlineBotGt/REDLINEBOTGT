@@ -70,7 +70,7 @@ async function buildEloEmbed(selected: typeof OPTIONS[number]): Promise<EmbedBui
   return new EmbedBuilder()
     .setColor(0xD71920)
     .setTitle(`🏆 ELO | ${selected.label.toUpperCase()}`)
-    .setDescription(['\`\`\`text', ...lines, '\`\`\`'].join('\\n'))
+    .setDescription(['```text', ...lines, '```'].join('\n'))
     .setFooter({ text: 'REDLINE GT • Clasificación ELO' })
     .setTimestamp();
 }
@@ -90,7 +90,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     .addComponents(menu);
 
   await interaction.reply({
-    content: '🏁 **CONSULTA DE ELO**\\nSelecciona la jornada que quieres consultar:',
+    content: '🏁 **CONSULTA DE ELO**\nSelecciona la jornada que quieres consultar:',
     components: [row],
     ephemeral: true
   });
