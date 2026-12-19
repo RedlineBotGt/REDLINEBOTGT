@@ -6,6 +6,7 @@ import { handleSheetsInteraction } from './dashsheet/sheetsInteraction';
 import { handleDadoModalSubmit } from './commands/dado';
 import { handleAvisosInteractions } from './dashadmin/avisos/interactionavisos';
 import { handlePQ2Interactions } from './dashsheet/PQ2/interactionPQ2';
+import { handleEloSelectMenu } from './commands/elo';
 
 export async function handleGlobalInteraction(
     interaction: Interaction,
@@ -35,6 +36,12 @@ export async function handleGlobalInteraction(
             }
 
             await command.execute(interaction);
+            return;
+        }
+
+        // Selector del comando /elo
+        if (interaction.isStringSelectMenu() && interaction.customId === 'elo_select_jornada') {
+            await handleEloSelectMenu(interaction);
             return;
         }
 
