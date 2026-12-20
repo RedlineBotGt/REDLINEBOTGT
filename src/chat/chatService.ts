@@ -9,9 +9,8 @@ import {
   type ChatMessage
 } from "./chatTypes.js";
 
-import {
-  getCurrentEvent
-} from "../eventos.js";
+// El servidor del chat se obtiene directamente del canal de Discord.
+// No depende de que exista un evento activo en MongoDB.
 
 // ======================================
 // CONFIGURACIÓN
@@ -69,15 +68,17 @@ async function discordRequest(
 // ======================================
 
 async function getChatGuildId(): Promise<string> {
-  const event = await getCurrentEvent();
+  const channel = await discordRequest(
+    `/channels/${CHAT_CHANNEL_ID}`
+  );
 
-  if (!event?.guildId) {
+  if (!channel?.guild_id) {
     throw new Error(
-      "No se ha encontrado el servidor del evento activo."
+      `No se ha podido obtener el servidor del canal de chat ${CHAT_CHANNEL_ID}.`
     );
   }
 
-  return String(event.guildId);
+  return String(channel.guild_id);
 }
 
 // ======================================
