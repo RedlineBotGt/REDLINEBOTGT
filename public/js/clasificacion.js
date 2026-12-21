@@ -169,7 +169,7 @@ export function initializeClasificacion() {
         // 3. TABLA COMPLETA DE DATOS B8:P34
         // ==================================
         const dataTable = document.createElement("table");
-        dataTable.className = "clasificacion-table";
+        dataTable.className = "clasificacion-table clasificacion-data-table";
 
         const dataBody = document.createElement("tbody");
 
