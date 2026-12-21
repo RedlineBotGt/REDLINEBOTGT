@@ -60,7 +60,8 @@
 .clasificacion-table-wrapper {
     width: 100%;
     overflow-x: auto;
-    overflow-y: visible;
+    overflow-y: auto;
+    max-height: 78vh;
 
     border: 1px solid var(--border);
     border-radius: 7px;
@@ -73,11 +74,11 @@
    ========================================= */
 
 .clasificacion-table {
-    width: max-content;
-    min-width: 100%;
+    width: 100%;
+    min-width: 1125px;
     border-collapse: separate;
     border-spacing: 0;
-    table-layout: auto;
+    table-layout: fixed;
     color: var(--text);
     font-size: 10px;
 }
@@ -85,38 +86,6 @@
 /* =========================================
    LOGOS
    ========================================= */
-
-.clasificacion-logos-header {
-    display: grid;
-    grid-template-columns: 2fr 12fr 1fr;
-    align-items: stretch;
-    width: 100%;
-    height: 190px;
-    min-width: 0;
-    background: #111;
-    overflow: hidden;
-}
-
-.clasificacion-logos-header > div {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 0;
-    padding: 4px;
-    border-right: 1px solid #292929;
-    box-sizing: border-box;
-}
-
-.clasificacion-logos-header img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-}
-
-
 
 .clasificacion-table .clasificacion-logo-cell {
     padding: 0;
@@ -151,18 +120,6 @@
 
 .clasificacion-table .logo-gt7 {
     padding: 2px;
-}
-
-/* La clasificación conserva sus 15 columnas B:P.
-   En pantallas estrechas se desplaza horizontalmente, no se recortan. */
-.clasificacion-data-table {
-    width: max-content;
-    min-width: 1125px;
-    table-layout: auto;
-}
-
-.clasificacion-data-table td {
-    min-width: 62px;
 }
 
 /* =========================================
@@ -228,11 +185,6 @@
 
 @media (max-width: 600px) {
 
-    .clasificacion-logos-header {
-        height: 125px;
-    }
-
-
     .clasificacion-toolbar {
         align-items: center;
         gap: 5px;
@@ -250,8 +202,7 @@
     }
 
     .clasificacion-table {
-        width: max-content;
-        min-width: 100%;
+        min-width: 1125px;
         font-size: 9px;
     }
 
@@ -269,19 +220,7 @@
         padding: 2px;
     }
 
-}
-
-/* Siete filas vacías entre las imágenes y el subtítulo/rango */
-.clasificacion-spacer-rows {
-    display: grid;
-    grid-template-rows: repeat(7, 22px);
-    width: 100%;
-    min-width: 100%;
-    background: #111;
-}
-
-.clasificacion-spacer-row {
-    min-height: 22px;
-    box-sizing: border-box;
-    border-bottom: 1px solid #292929;
+    .clasificacion-table-wrapper {
+        max-height: 78vh;
+    }
 }
