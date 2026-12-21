@@ -24,7 +24,7 @@ export function initializeClasificacion() {
         return;
     }
 
-    const COLUMNAS_VISIBLES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14];
+    const COLUMNAS_VISIBLES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
     const FILAS_LOGOS = 7;
 
     const IMAGENES = {
@@ -97,7 +97,7 @@ export function initializeClasificacion() {
 
         cell.className = "clasificacion-titulo-campeonato";
 
-        cell.colSpan = 9;
+        cell.colSpan = 12;
         cell.rowSpan = 1;
 
         cell.textContent = text;
@@ -156,12 +156,12 @@ export function initializeClasificacion() {
                         "logo-horizontal",
                         IMAGENES.horizontal,
                         "REDLINE GT",
-                        9,
+                        12,
                         4
                     )
                 );
 
-                // N1:N7
+                // O1:O7
                 tr.appendChild(
                     createLogoCell(
                         "logo-gt7",
