@@ -128,7 +128,7 @@ export function initializeClasificacion() {
 
         // Anchos reales de las 15 columnas: PILOTO conserva el espacio principal.
         const colgroup = document.createElement("colgroup");
-        [4, 13, 4, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 4, 4, 4, 23].forEach(width => {
+        [4, 8, 4, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 4, 4, 4, 28].forEach(width => {
             const col = document.createElement("col");
             col.style.width = `${width}%`;
             colgroup.appendChild(col);
