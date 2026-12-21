@@ -3,7 +3,7 @@
 // Visor PDF.js integrado en la web
 // ======================================
 
-const PDF_URL = "/docs/Configuraci%C3%B3n%20de%20Sala%20-%20REDLINE%20GT%20CUP%203%20(2)%20(1).pdf";
+const PDF_URL = "/docs/Configuraci%C3%B3n%20de%20Sala%20-%20REDLINE%20GT%20CUP%203%20(2)%20(2).pdf";
 const PDFJS_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
 const PDFJS_WORKER_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
 
