@@ -1,6 +1,5 @@
-
 /* =========================================
-   WEBLINE GT - REGLAMENTO
+   WEBLINE GT - REGLAMENTO REDLINE GT CUP T3
    ========================================= */
 
 .reglamento-intro {
@@ -9,275 +8,81 @@
     margin: -8px 0 18px;
 }
 
-/* =========================================
-   GALERÍA HORIZONTAL
-   ========================================= */
-
-.reglamento-gallery {
+.reglamento-toolbar {
     display: flex;
-    align-items: flex-start;
-    gap: 14px;
-
-    width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-
-    padding: 5px 2px 18px;
-
-    scroll-snap-type: x mandatory;
-    scroll-behavior: smooth;
-    -webkit-overflow-scrolling: touch;
-
-    scrollbar-width: thin;
-    scrollbar-color: var(--red) #222;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 16px;
 }
 
-.reglamento-gallery::-webkit-scrollbar {
-    height: 6px;
+.reglamento-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 10px 15px;
+    border: 1px solid #38a765;
+    border-radius: 8px;
+    background: #176b3b;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .4px;
+    text-decoration: none;
+    transition: background .2s ease, border-color .2s ease;
 }
 
-.reglamento-gallery::-webkit-scrollbar-track {
-    background: #222;
-    border-radius: 10px;
+.reglamento-action:hover {
+    background: #21864c;
+    border-color: #58d487;
 }
 
-.reglamento-gallery::-webkit-scrollbar-thumb {
-    background: var(--red);
-    border-radius: 10px;
-}
-
-/* =========================================
-   TARJETAS DE IMAGEN
-   ========================================= */
-
-.reglamento-item {
-    position: relative;
-    flex: 0 0 230px;
-
-    padding: 0;
-    overflow: hidden;
-
-    border: 1px solid var(--border);
-    border-radius: 10px;
-
+.reglamento-action-secondary {
     background: #111;
-    cursor: pointer;
-
-    scroll-snap-align: start;
-
-    transition:
-        border-color 0.2s ease,
-        transform 0.2s ease;
+    border-color: #367b50;
 }
 
-.reglamento-item:hover {
-    border-color: var(--red);
-    transform: translateY(-3px);
+.reglamento-action-secondary:hover {
+    background: #183c28;
 }
 
-.reglamento-item:focus-visible {
-    outline: 3px solid white;
-    outline-offset: 3px;
-}
-
-.reglamento-item img {
-    display: block;
+.reglamento-pdf-frame {
     width: 100%;
-    height: auto;
-    object-fit: contain;
+    height: min(78vh, 1050px);
+    min-height: 520px;
+    overflow: hidden;
+    border: 1px solid #286b43;
+    border-radius: 10px;
+    background: #101510;
 }
 
-.reglamento-number {
+.reglamento-pdf-frame iframe {
     display: block;
-    padding: 11px 8px;
-
-    background: #151515;
-    color: white;
-
-    font-size: 11px;
-    font-weight: bold;
-    letter-spacing: 1px;
-    text-align: center;
-}
-
-/* =========================================
-   VISOR A PANTALLA COMPLETA
-   ========================================= */
-
-.reglamento-viewer[hidden] {
-    display: none;
-}
-
-.reglamento-viewer {
-    position: fixed;
-    inset: 0;
-    z-index: 2000;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    padding: 55px 55px 35px;
-
-    background: rgba(0, 0, 0, 0.96);
-}
-
-.reglamento-viewer-content {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-
     width: 100%;
     height: 100%;
-    min-width: 0;
+    border: 0;
+    background: #fff;
 }
-
-.reglamento-viewer-image {
-    display: block;
-
-    max-width: 100%;
-    max-height: calc(100vh - 105px);
-
-    width: auto;
-    height: auto;
-
-    object-fit: contain;
-}
-
-.reglamento-viewer-counter {
-    margin-top: 12px;
-    color: #aaa;
-    font-size: 12px;
-    font-weight: bold;
-    letter-spacing: 1px;
-}
-
-/* =========================================
-   BOTONES DEL VISOR
-   ========================================= */
-
-.reglamento-close,
-.reglamento-prev,
-.reglamento-next {
-    position: absolute;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    border: 1px solid #444;
-    border-radius: 50%;
-
-    background: #181818;
-    color: white;
-
-    cursor: pointer;
-}
-
-.reglamento-close {
-    top: 14px;
-    right: 16px;
-
-    width: 42px;
-    height: 42px;
-
-    font-size: 20px;
-}
-
-.reglamento-prev,
-.reglamento-next {
-    top: 50%;
-    transform: translateY(-50%);
-
-    width: 42px;
-    height: 52px;
-
-    border-radius: 10px;
-    font-size: 32px;
-}
-
-.reglamento-prev {
-    left: 8px;
-}
-
-.reglamento-next {
-    right: 8px;
-}
-
-.reglamento-close:hover,
-.reglamento-prev:hover,
-.reglamento-next:hover {
-    background: var(--red);
-    border-color: var(--red);
-}
-
-.reglamento-prev:disabled,
-.reglamento-next:disabled {
-    opacity: 0.25;
-    cursor: default;
-}
-
-/* =========================================
-   BLOQUEAR DESPLAZAMIENTO DE FONDO
-   ========================================= */
-
-body.reglamento-viewer-open {
-    overflow: hidden;
-}
-
-/* =========================================
-   MÓVILES
-   ========================================= */
 
 @media (max-width: 600px) {
-
-    .reglamento-item {
-        flex-basis: 72%;
-        max-width: 280px;
+    .reglamento-toolbar {
+        display: grid;
+        grid-template-columns: 1fr;
     }
 
-    .reglamento-gallery {
-        gap: 12px;
+    .reglamento-action {
+        width: 100%;
     }
 
-    .reglamento-viewer {
-        padding: 55px 35px 25px;
+    .reglamento-pdf-frame {
+        height: 72vh;
+        min-height: 420px;
+        border-radius: 7px;
     }
-
-    .reglamento-viewer-image {
-        max-height: calc(100vh - 110px);
-    }
-
-    .reglamento-prev,
-    .reglamento-next {
-        width: 30px;
-        height: 42px;
-        font-size: 25px;
-    }
-
-    .reglamento-prev {
-        left: 2px;
-    }
-
-    .reglamento-next {
-        right: 2px;
-    }
-
 }
 
-/* =========================================
-   REDUCCIÓN DE MOVIMIENTO
-   ========================================= */
-
 @media (prefers-reduced-motion: reduce) {
-
-    .reglamento-gallery {
-        scroll-behavior: auto;
-    }
-
-    .reglamento-item {
+    .reglamento-action {
         transition: none;
     }
-
 }
