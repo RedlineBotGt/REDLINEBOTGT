@@ -129,51 +129,27 @@ export function initializeClasificacion() {
         // ==================================
         // 1. BLOQUE DE LOGOTIPOS
         // ==================================
-        const logoTable = document.createElement("table");
-        logoTable.className = "clasificacion-table clasificacion-logos-table";
+        const logoHeader = document.createElement("div");
+        logoHeader.className = "clasificacion-logos-header";
 
-        const logoBody = document.createElement("tbody");
+        [
+            ["logo-cup", IMAGENES.cupmediano, "REDLINE GTCUP"],
+            ["logo-horizontal", IMAGENES.horizontal, "REDLINE GT"],
+            ["logo-gt7", IMAGENES.gt7, "Gran Turismo 7"]
+        ].forEach(([className, imageUrl, alt]) => {
+            const logo = document.createElement("div");
+            logo.className = className;
 
-        for (let rowIndex = 0; rowIndex < FILAS_LOGOS; rowIndex++) {
-            const tr = document.createElement("tr");
+            const image = document.createElement("img");
+            image.src = imageUrl;
+            image.alt = alt;
+            image.loading = "eager";
 
-            if (rowIndex === 0) {
-                tr.appendChild(
-                    createLogoCell(
-                        "logo-cup",
-                        IMAGENES.cupmediano,
-                        "REDLINE GTCUP",
-                        2,
-                        7
-                    )
-                );
+            logo.appendChild(image);
+            logoHeader.appendChild(logo);
+        });
 
-                tr.appendChild(
-                    createLogoCell(
-                        "logo-horizontal",
-                        IMAGENES.horizontal,
-                        "REDLINE GT",
-                        12,
-                        4
-                    )
-                );
-
-                tr.appendChild(
-                    createLogoCell(
-                        "logo-gt7",
-                        IMAGENES.gt7,
-                        "Gran Turismo 7",
-                        1,
-                        7
-                    )
-                );
-            }
-
-            logoBody.appendChild(tr);
-        }
-
-        logoTable.appendChild(logoBody);
-        wrapper.appendChild(logoTable);
+        wrapper.appendChild(logoHeader);
 
         // ==================================
         // 2. SUBTÍTULO DEBAJO DE LAS IMÁGENES
