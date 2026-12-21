@@ -8,7 +8,7 @@ import { initializeEvent } from "./event.js";
 import { initializeReglamento } from "./reglamento.js";
 import { initializeInfo } from "./info.js?v=info-t3-3";
 import { initializeClasificacion } from "./clasificacion.js?v=clasif-t3-c5-3";
-import { initializeTwitch } from "./twitch.js";
+import { initializeTwitch } from "./twitch.js?v=twitch-chini-1";
 
 // ======================================
 // INICIAR APLICACIÓN
