@@ -12,13 +12,12 @@ export function initializeInfo() {
     const section = document.getElementById("info-section");
     const pagesContainer = document.getElementById("info-pages");
     const pageLabel = document.getElementById("info-page");
-    const downloadButton = document.getElementById("info-download");
-    const previousButton = document.getElementById("info-prev");
+        const previousButton = document.getElementById("info-prev");
     const nextButton = document.getElementById("info-next");
     const zoomOutButton = document.getElementById("info-zoom-out");
     const zoomInButton = document.getElementById("info-zoom-in");
 
-    if (!section || !pagesContainer || !pageLabel || !downloadButton) {
+    if (!section || !pagesContainer || !pageLabel) {
         console.error("[INFO] No se encontró el visor PDF.");
         return;
     }
@@ -115,31 +114,6 @@ export function initializeInfo() {
         if (zoom >= 2) return;
         zoom = Math.min(2, +(zoom + 0.15).toFixed(2));
         await renderPages();
-    });
-
-    downloadButton.addEventListener("click", async () => {
-        const originalText = downloadButton.textContent;
-        downloadButton.disabled = true;
-        downloadButton.textContent = "PREPARANDO DESCARGA…";
-        try {
-            const response = await fetch(PDF_URL);
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const blob = await response.blob();
-            const objectUrl = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = objectUrl;
-            link.download = "Configuracion-de-Sala-REDLINE-GT-CUP-3.pdf";
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-        } catch (error) {
-            console.error("[INFO] Error al descargar el PDF:", error);
-            window.alert("No se ha podido descargar la configuración. Inténtalo de nuevo.");
-        } finally {
-            downloadButton.disabled = false;
-            downloadButton.textContent = originalText;
-        }
     });
 
     (async () => {
