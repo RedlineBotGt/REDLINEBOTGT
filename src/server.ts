@@ -126,6 +126,20 @@ app.get("/", (req, res) => {
 // ARCHIVOS PÚBLICOS
 // ======================================
 
+// Forzar la descarga de la configuración de sala T3.
+app.get("/descargar-configuracion-sala-t3", (_req, res) => {
+  const filePath = path.join(
+    publicPath,
+    "docs",
+    "Configuración de Sala - REDLINE GT CUP 3 (2) (2).pdf"
+  );
+
+  return res.download(
+    filePath,
+    "Configuración de Sala - REDLINE GT CUP 3 (2) (2).pdf"
+  );
+});
+
 // Compatibilidad con enlaces antiguos del reglamento.
 app.get("/docs/reglamento-temporada-3.pdf", (_req, res) => {
   return res.redirect(
