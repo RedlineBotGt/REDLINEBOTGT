@@ -75,7 +75,7 @@
 
 .clasificacion-table {
     width: 100%;
-    min-width: 1125px;
+    min-width: 1000px;
     border-collapse: separate;
     border-spacing: 0;
     table-layout: fixed;
@@ -206,7 +206,7 @@
     }
 
     .clasificacion-table {
-        min-width: 1125px;
+        min-width: 1000px;
         font-size: 9px;
     }
 
@@ -226,5 +226,27 @@
 
     .clasificacion-table-wrapper {
         max-height: 78vh;
+    }
+}
+
+/* Reparto compacto de las 15 columnas */
+.clasificacion-table tbody tr:not(:nth-child(-n+7)) td:nth-child(1) { width: 5%; }
+.clasificacion-table tbody tr:not(:nth-child(-n+7)) td:nth-child(2) { width: 15%; }
+.clasificacion-table tbody tr:not(:nth-child(-n+7)) td:nth-child(3) { width: 5%; }
+.clasificacion-table tbody tr:not(:nth-child(-n+7)) td:nth-child(n+4):nth-child(-n+11) { width: 6%; }
+.clasificacion-table tbody tr:not(:nth-child(-n+7)) td:nth-child(n+12):nth-child(-n+14) { width: 5%; }
+.clasificacion-table tbody tr:not(:nth-child(-n+7)) td:nth-child(15) { width: 17%; }
+
+.clasificacion-table tbody tr:not(:nth-child(-n+7)) td {
+    padding-left: 2px;
+    padding-right: 2px;
+    font-size: 9px;
+}
+
+@media (max-width: 600px) {
+    .clasificacion-table tbody tr:not(:nth-child(-n+7)) td {
+        font-size: 8px;
+        padding-left: 1px;
+        padding-right: 1px;
     }
 }
