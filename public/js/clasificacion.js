@@ -126,6 +126,14 @@ export function initializeClasificacion() {
 
         table.className = "clasificacion-table";
 
+        // Anchos reales de las 15 columnas: PILOTO conserva el espacio principal.
+        const colgroup = document.createElement("colgroup");
+        [4, 25, 4, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 4, 4, 4, 11].forEach(width => {
+            const col = document.createElement("col");
+            col.style.width = `${width}%`;
+            colgroup.appendChild(col);
+        });
+
         const tbody = document.createElement("tbody");
 
         // ==================================
@@ -217,7 +225,7 @@ export function initializeClasificacion() {
         // FINALIZAR TABLA
         // ==================================
 
-        table.appendChild(tbody);
+        table.appendChild(colgroup);\n        table.appendChild(tbody);
 
         const wrapper = document.createElement("div");
 
