@@ -65,7 +65,7 @@ const SHEET_TAB = "Inscripción";
 const USER_ID_RANGE = "B2:B";
 
 // Rango de clasificación
-const CLASIFICACION_RANGE = "'Tabla3'!B8:P34";
+const CLASIFICACION_RANGE = "'Tabla3'!B1:P34";
 
 // Normalizar IDs de Discord
 function normalizeDiscordId(value: unknown): string {
