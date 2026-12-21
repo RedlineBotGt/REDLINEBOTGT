@@ -97,7 +97,7 @@ export function initializeClasificacion() {
 
         cell.className = "clasificacion-titulo-campeonato";
 
-        cell.colSpan = 12;
+        cell.colSpan = 10;
         cell.rowSpan = 1;
 
         cell.textContent = text;
@@ -156,7 +156,7 @@ export function initializeClasificacion() {
                         "logo-horizontal",
                         IMAGENES.horizontal,
                         "REDLINE GT",
-                        12,
+                        10,
                         4
                     )
                 );
