@@ -126,6 +126,14 @@ app.get("/", (req, res) => {
 // ARCHIVOS PÚBLICOS
 // ======================================
 
+// Compatibilidad con enlaces antiguos del reglamento.
+app.get("/docs/reglamento-temporada-3.pdf", (_req, res) => {
+  return res.redirect(
+    302,
+    "/docs/Reglamento%20Temporada%203%20-%20REDLINE%20GT%20CUP%20(1).pdf"
+  );
+});
+
 app.use(express.static(publicPath));
 
 // ======================================
