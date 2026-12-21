@@ -74,8 +74,12 @@ export function initializeMenu({ chatAlreadyInitialized = false } = {}) {
     }
 
     // Los botones de la presentación abren directamente cada sección.
-    welcomeScreen.querySelectorAll(".welcome-option[data-section]").forEach(button => {
-        button.addEventListener("click", () => changeSection(button.dataset.section));
+    welcomeScreen.addEventListener("click", event => {
+        const button = event.target.closest(".welcome-option[data-section]");
+        if (!button || !welcomeScreen.contains(button)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        changeSection(button.dataset.section);
     });
 
     // El icono flotante funciona como botón de regreso a la presentación.
