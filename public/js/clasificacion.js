@@ -97,7 +97,7 @@ export function initializeClasificacion() {
 
         cell.className = "clasificacion-titulo-campeonato";
 
-        cell.colSpan = TOTAL_COLUMNS;
+        cell.colSpan = 12;
         cell.rowSpan = 1;
 
         cell.textContent = text;
@@ -122,93 +122,117 @@ export function initializeClasificacion() {
             return;
         }
 
-        // CONTENEDOR GENERAL: LOGOS, SUBTÍTULO Y CLASIFICACIÓN
-        const wrapper = document.createElement("div");
-        wrapper.className = "clasificacion-table-wrapper";
+        const table = document.createElement("table");
+
+        table.className = "clasificacion-table";
+
+        const tbody = document.createElement("tbody");
 
         // ==================================
-        // 1. BLOQUE DE LOGOTIPOS
+        // FILAS 1 A 7: LOGOS Y TÍTULO
         // ==================================
-        const logoHeader = document.createElement("div");
-        logoHeader.className = "clasificacion-logos-header";
 
-        [
-            ["logo-cup", IMAGENES.cupmediano, "REDLINE GTCUP"],
-            ["logo-horizontal", IMAGENES.horizontal, "REDLINE GT"],
-            ["logo-gt7", IMAGENES.gt7, "Gran Turismo 7"]
-        ].forEach(([className, imageUrl, alt]) => {
-            const logo = document.createElement("div");
-            logo.className = className;
+        for (let rowIndex = 0; rowIndex < FILAS_LOGOS; rowIndex++) {
 
-            const image = document.createElement("img");
-            image.src = imageUrl;
-            image.alt = alt;
-            image.loading = "eager";
-
-            logo.appendChild(image);
-            logoHeader.appendChild(logo);
-        });
-
-        wrapper.appendChild(logoHeader);
-
-        // ==================================
-        // 2. RESERVAR SIETE FILAS VACÍAS
-        // ==================================
-        const spacer = document.createElement("div");
-        spacer.className = "clasificacion-spacer-rows";
-        spacer.setAttribute("aria-hidden", "true");
-
-        for (let i = 0; i < FILAS_LOGOS; i++) {
-            const emptyRow = document.createElement("div");
-            emptyRow.className = "clasificacion-spacer-row";
-            spacer.appendChild(emptyRow);
-        }
-
-        wrapper.appendChild(spacer);
-
-        // ==================================
-        // 3. SUBTÍTULO DEBAJO DE LAS SIETE FILAS
-
-        // ==================================
-        const championshipTitle = document.createElement("div");
-        championshipTitle.className = "clasificacion-titulo-campeonato";
-        championshipTitle.textContent =
-            "CLASIFICACIÓN GENERAL T3 CAMPEONATO INDIVIDUAL TOYOTA 86 Gr4";
-        championshipTitle.style.cssText =
-            "display:block;width:100%;box-sizing:border-box;padding:10px 6px;" +
-            "background:#111;color:#00ff66;font-weight:900;text-align:center;" +
-            "font-size:12px;border-bottom:2px solid #00ff66;";
-
-        wrapper.appendChild(championshipTitle);
-
-        // ==================================
-        // 4. TABLA COMPLETA DE DATOS B8:P34
-        // ==================================
-        const dataTable = document.createElement("table");
-        dataTable.className = "clasificacion-table clasificacion-data-table";
-
-        const dataBody = document.createElement("tbody");
-
-        rows.forEach((row, index) => {
             const tr = document.createElement("tr");
 
-            for (let column = 0; column < TOTAL_COLUMNS; column++) {
+            // PRIMERA FILA: LOGOS
+            if (rowIndex === 0) {
+
+                // B1:C7
+                tr.appendChild(
+                    createLogoCell(
+                        "logo-cup",
+                        IMAGENES.cupmediano,
+                        "REDLINE GTCUP",
+                        2,
+                        7
+                    )
+                );
+
+                // D1:M4
+                tr.appendChild(
+                    createLogoCell(
+                        "logo-horizontal",
+                        IMAGENES.horizontal,
+                        "REDLINE GT",
+                        12,
+                        4
+                    )
+                );
+
+                // N1:N7
+                tr.appendChild(
+                    createLogoCell(
+                        "logo-gt7",
+                        IMAGENES.gt7,
+                        "Gran Turismo 7",
+                        1,
+                        7
+                    )
+                );
+            }
+
+            // FILA 5: TÍTULO C5:M7
+            if (rowIndex === 4) {
+
+                const originalRow = rows[rowIndex] || [];
+
+                const championshipText =
+                    originalRow[1] ?? "";
+
+                tr.appendChild(
+                    createChampionshipCell(championshipText)
+                );
+            }
+
+            tr.dataset.row = String(rowIndex + 1);
+
+            tbody.appendChild(tr);
+        }
+
+        // ==================================
+        // FILAS 8 EN ADELANTE
+        // ==================================
+
+        rows.slice(FILAS_LOGOS).forEach((row, index) => {
+
+            const tr = document.createElement("tr");
+
+            for (
+                let column = 0;
+                column < TOTAL_COLUMNS;
+                column++
+            ) {
+
                 const td = document.createElement("td");
+
                 td.textContent = row[column] ?? "";
+
                 tr.appendChild(td);
             }
 
-            tr.dataset.row = String(index + 8);
-            dataBody.appendChild(tr);
+            tr.dataset.row = String(index + FILAS_LOGOS + 1);
+
+            tbody.appendChild(tr);
         });
 
-        dataTable.appendChild(dataBody);
-        wrapper.appendChild(dataTable);
+        // ==================================
+        // FINALIZAR TABLA
+        // ==================================
+
+        table.appendChild(tbody);
+
+        const wrapper = document.createElement("div");
+
+        wrapper.className = "clasificacion-table-wrapper";
+
+        wrapper.appendChild(table);
 
         container.replaceChildren(wrapper);
 
         status.textContent =
-            `${rows.length} filas de clasificación`;
+            `${Math.max(0, rows.length - FILAS_LOGOS)} filas de clasificación`;
     }
 
     // ======================================
