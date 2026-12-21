@@ -6,7 +6,7 @@
 import { initializeMenu } from "./menu.js";
 import { initializeEvent } from "./event.js";
 import { initializeReglamento } from "./reglamento.js";
-import { initializeInfo } from "./info.js";
+import { initializeInfo } from "./info.js?v=info-t3-2";
 import { initializeClasificacion } from "./clasificacion.js";
 import { initializeTwitch } from "./twitch.js";
 
