@@ -261,7 +261,7 @@ export async function getDiscordUserRoles(
 // INICIAR AUTENTICACIÓN CON DISCORD
 // ======================================
 
-router.get("/discord", (req: Request, res: Response) => {
+router.get("/discord", async (req: Request, res: Response) => {
   if (!CLIENT_ID || !CLIENT_SECRET || !REDIRECT_URI) {
     console.error(
       "Falta configuración OAuth de Discord."
@@ -275,6 +275,22 @@ router.get("/discord", (req: Request, res: Response) => {
   const state = randomBytes(32).toString("hex");
 
   (req.session as any).oauthState = state;
+
+  try {
+    // Confirmar que MongoDB ha guardado el state antes
+    // de enviar al usuario a Discord.
+    await new Promise<void>((resolve, reject) => {
+      req.session.save(error => {
+        if (error) reject(error);
+        else resolve();
+      });
+    });
+  } catch (error) {
+    console.error("Error guardando el estado OAuth:", error);
+    return res.status(500).send(
+      "No se pudo iniciar la sesión de autorización."
+    );
+  }
 
   const params = new URLSearchParams({
     client_id: CLIENT_ID,
