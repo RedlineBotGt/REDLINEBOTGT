@@ -119,7 +119,11 @@
 }
 
 .clasificacion-table .logo-horizontal img {
-    transform: scale(1.15);
+    width: calc(100% - 2cm);
+    max-width: calc(100% - 2cm);
+    margin-left: auto;
+    margin-right: auto;
+    transform: none;
 }
 
 .clasificacion-table .logo-gt7 {
