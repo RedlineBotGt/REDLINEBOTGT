@@ -176,20 +176,23 @@
             </p>
 
             <div class="reglamento-toolbar">
-                <a
+                <button
+                    id="reglamento-download"
                     class="reglamento-action"
-                    href="/docs/Reglamento%20Temporada%203%20-%20REDLINE%20GT%20CUP%20(1).pdf"
-                    download="Reglamento-Temporada-3-REDLINE-GT-CUP.pdf"
-                >⬇ DESCARGAR PDF</a>
-
+                    type="button"
+                >⬇ DESCARGAR PDF</button>
             </div>
 
-            <div class="reglamento-pdf-frame">
-                <iframe
-                    id="reglamento-pdf"
-                    src="/docs/Reglamento%20Temporada%203%20-%20REDLINE%20GT%20CUP%20(1).pdf#toolbar=1&navpanes=0&view=FitH"
-                    title="Reglamento Temporada 3 - REDLINE GT CUP"
-                ></iframe>
+            <div class="reglamento-viewer">
+                <div class="reglamento-viewer-controls">
+                    <button id="reglamento-prev" type="button" disabled>‹</button>
+                    <span id="reglamento-page">Cargando reglamento…</span>
+                    <button id="reglamento-next" type="button" disabled>›</button>
+                    <span class="reglamento-control-spacer"></span>
+                    <button id="reglamento-zoom-out" type="button" aria-label="Reducir zoom">−</button>
+                    <button id="reglamento-zoom-in" type="button" aria-label="Aumentar zoom">+</button>
+                </div>
+                <div id="reglamento-pages" class="reglamento-pages" aria-label="Reglamento PDF"></div>
             </div>
         </section>
 
