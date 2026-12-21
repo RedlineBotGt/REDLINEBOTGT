@@ -152,7 +152,23 @@ export function initializeClasificacion() {
         wrapper.appendChild(logoHeader);
 
         // ==================================
-        // 2. SUBTÍTULO DEBAJO DE LAS IMÁGENES
+        // 2. RESERVAR SIETE FILAS VACÍAS
+        // ==================================
+        const spacer = document.createElement("div");
+        spacer.className = "clasificacion-spacer-rows";
+        spacer.setAttribute("aria-hidden", "true");
+
+        for (let i = 0; i < FILAS_LOGOS; i++) {
+            const emptyRow = document.createElement("div");
+            emptyRow.className = "clasificacion-spacer-row";
+            spacer.appendChild(emptyRow);
+        }
+
+        wrapper.appendChild(spacer);
+
+        // ==================================
+        // 3. SUBTÍTULO DEBAJO DE LAS SIETE FILAS
+
         // ==================================
         const championshipTitle = document.createElement("div");
         championshipTitle.className = "clasificacion-titulo-campeonato";
@@ -166,7 +182,7 @@ export function initializeClasificacion() {
         wrapper.appendChild(championshipTitle);
 
         // ==================================
-        // 3. TABLA COMPLETA DE DATOS B8:P34
+        // 4. TABLA COMPLETA DE DATOS B8:P34
         // ==================================
         const dataTable = document.createElement("table");
         dataTable.className = "clasificacion-table clasificacion-data-table";
