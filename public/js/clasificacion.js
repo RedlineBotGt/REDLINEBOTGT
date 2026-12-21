@@ -24,7 +24,7 @@ export function initializeClasificacion() {
         return;
     }
 
-    const TOTAL_COLUMNS = 13;
+    const TOTAL_COLUMNS = 15;
     const FILAS_LOGOS = 7;
 
     const IMAGENES = {
@@ -156,7 +156,7 @@ export function initializeClasificacion() {
                         "logo-horizontal",
                         IMAGENES.horizontal,
                         "REDLINE GT",
-                        10,
+                        12,
                         4
                     )
                 );
@@ -179,7 +179,7 @@ export function initializeClasificacion() {
                 const originalRow = rows[rowIndex] || [];
 
                 const championshipText =
-                    originalRow[2] ?? "";
+                    "CLASIFICACIÓN GENERAL T3 CAMPEONATO INDIVIDUAL TOYOTA 86 Gr4";
 
                 tr.appendChild(
                     createChampionshipCell(championshipText)
@@ -195,7 +195,7 @@ export function initializeClasificacion() {
         // FILAS 8 EN ADELANTE
         // ==================================
 
-        rows.slice(FILAS_LOGOS).forEach((row, index) => {
+        rows.forEach((row, index) => {
 
             const tr = document.createElement("tr");
 
@@ -212,7 +212,7 @@ export function initializeClasificacion() {
                 tr.appendChild(td);
             }
 
-            tr.dataset.row = String(index + FILAS_LOGOS + 1);
+            tr.dataset.row = String(index + 8);
 
             tbody.appendChild(tr);
         });
@@ -232,7 +232,7 @@ export function initializeClasificacion() {
         container.replaceChildren(wrapper);
 
         status.textContent =
-            `${Math.max(0, rows.length - FILAS_LOGOS)} filas de clasificación`;
+            `${rows.length} filas de clasificación`;
     }
 
     // ======================================
