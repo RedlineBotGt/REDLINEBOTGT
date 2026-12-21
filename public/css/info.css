@@ -1,341 +1,145 @@
 /* ======================================
-   WEBLINE GT - APARTADO INFO
+   WEBLINE GT - INFO / CONFIGURACIÓN DE SALA T3
 ====================================== */
-
-/* INTRODUCCIÓN */
 
 .info-intro {
     color: #bdbdbd;
     font-size: 0.95rem;
     line-height: 1.5;
     text-align: center;
-    margin: 0 auto 22px;
+    margin: 0 auto 18px;
     max-width: 650px;
 }
 
-/* ======================================
-   GALERÍA HORIZONTAL
-====================================== */
-
-.info-gallery {
+.info-toolbar {
     display: flex;
-    align-items: flex-start;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 16px;
+}
 
+.info-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 10px 15px;
+    border: 1px solid #38a765;
+    border-radius: 8px;
+    background: #176b3b;
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .4px;
+    cursor: pointer;
+    transition: background .2s ease, border-color .2s ease;
+}
+
+.info-action:hover {
+    background: #21864c;
+    border-color: #58d487;
+}
+
+.info-action:disabled {
+    opacity: .65;
+    cursor: wait;
+}
+
+.info-pdf-viewer {
     width: 100%;
-    padding: 10px 4px 20px;
-
-    overflow-x: auto;
-    overflow-y: hidden;
-
-    scroll-snap-type: x mandatory;
-    scroll-behavior: smooth;
-    -webkit-overflow-scrolling: touch;
-
-    scrollbar-width: thin;
-    scrollbar-color: #c90024 #1a1a1a;
-}
-
-.info-gallery::-webkit-scrollbar {
-    height: 6px;
-}
-
-.info-gallery::-webkit-scrollbar-track {
-    background: #1a1a1a;
+    max-height: 78vh;
+    overflow: auto;
+    border: 1px solid #286b43;
     border-radius: 10px;
+    background: #252925;
 }
 
-.info-gallery::-webkit-scrollbar-thumb {
-    background: #c90024;
-    border-radius: 10px;
+.info-viewer-controls {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 6px 10px;
+    background: #101510;
+    border-bottom: 1px solid #286b43;
+    color: #fff;
+    font-size: 12px;
 }
 
-/* ======================================
-   TARJETAS
-====================================== */
+.info-viewer-controls button {
+    min-width: 34px;
+    min-height: 32px;
+    border: 1px solid #367b50;
+    border-radius: 6px;
+    background: #183c28;
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+}
 
-.info-item {
-    flex: 0 0 280px;
-    max-width: 80%;
+.info-viewer-controls button:disabled {
+    opacity: .4;
+    cursor: default;
+}
 
+.info-control-spacer {
+    flex: 1;
+}
+
+.info-pages {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
-
-    padding: 10px;
-
-    background: #111;
-    border: 1px solid #292929;
-    border-radius: 10px;
-
-    cursor: pointer;
-    scroll-snap-align: start;
-
-    transition:
-        border-color 0.2s ease,
-        transform 0.2s ease;
+    gap: 12px;
+    padding: 12px;
 }
 
-.info-item:hover {
-    border-color: #c90024;
-    transform: translateY(-3px);
-}
-
-.info-item:focus-visible {
-    outline: 2px solid #c90024;
-    outline-offset: 3px;
-}
-
-/* IMÁGENES */
-
-.info-item img {
+.info-page-canvas {
     display: block;
-
-    width: 100%;
-    height: auto;
-
-    max-height: 65vh;
-
-    object-fit: contain;
-
-    border-radius: 5px;
-}
-
-/* NUMERACIÓN */
-
-.info-number {
-    color: #fff;
-    font-size: 0.8rem;
-    font-weight: 800;
-    letter-spacing: 1px;
-}
-
-/* ======================================
-   VISOR A PANTALLA COMPLETA
-====================================== */
-
-.info-viewer {
-    position: fixed;
-    inset: 0;
-    z-index: 10000;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    padding: 15px;
-
-    background: rgba(0, 0, 0, 0.96);
-}
-
-.info-viewer[hidden] {
-    display: none;
-}
-
-.info-viewer-content {
-    position: relative;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    width: 100%;
-    height: 100%;
-    max-width: 1200px;
-}
-
-/* IMAGEN AMPLIADA */
-
-.info-viewer-image {
-    display: block;
-
     max-width: 100%;
-    max-height: 88vh;
-
-    width: auto;
     height: auto;
-
-    object-fit: contain;
-
-    border-radius: 4px;
+    background: #fff;
+    box-shadow: 0 2px 10px #0008;
 }
 
-/* ======================================
-   BOTONES DEL VISOR
-====================================== */
-
-.info-viewer-close,
-.info-viewer-prev,
-.info-viewer-next {
-    position: absolute;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    width: 44px;
-    height: 44px;
-
-    padding: 0;
-
+.info-viewer-error {
+    padding: 24px 16px;
     color: #fff;
-    background: rgba(25, 25, 25, 0.9);
-
-    border: 1px solid #444;
-    border-radius: 50%;
-
-    font-size: 30px;
-    line-height: 1;
-
-    cursor: pointer;
-
-    transition:
-        background 0.2s ease,
-        border-color 0.2s ease;
+    text-align: center;
 }
-
-.info-viewer-close:hover,
-.info-viewer-prev:hover,
-.info-viewer-next:hover {
-    background: #c90024;
-    border-color: #c90024;
-}
-
-.info-viewer-close:focus-visible,
-.info-viewer-prev:focus-visible,
-.info-viewer-next:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: 3px;
-}
-
-/* CERRAR */
-
-.info-viewer-close {
-    top: 15px;
-    right: 15px;
-
-    z-index: 2;
-
-    font-size: 32px;
-}
-
-/* ANTERIOR */
-
-.info-viewer-prev {
-    left: 10px;
-    top: 50%;
-
-    transform: translateY(-50%);
-}
-
-/* SIGUIENTE */
-
-.info-viewer-next {
-    right: 10px;
-    top: 50%;
-
-    transform: translateY(-50%);
-}
-
-/* CONTADOR */
-
-.info-viewer-counter {
-    position: absolute;
-
-    bottom: 15px;
-    left: 50%;
-
-    transform: translateX(-50%);
-
-    padding: 7px 14px;
-
-    color: #fff;
-    background: rgba(20, 20, 20, 0.9);
-
-    border: 1px solid #333;
-    border-radius: 20px;
-
-    font-size: 0.85rem;
-    font-weight: 700;
-}
-
-/* BLOQUEAR SCROLL DEL FONDO */
-
-body.info-viewer-open {
-    overflow: hidden;
-}
-
-/* ======================================
-   MÓVILES
-====================================== */
 
 @media (max-width: 600px) {
-
-    .info-gallery {
-        gap: 12px;
-        padding-left: 2px;
-        padding-right: 2px;
+    .info-toolbar {
+        display: grid;
+        grid-template-columns: 1fr;
     }
 
-    .info-item {
-        flex: 0 0 72%;
-        max-width: 280px;
+    .info-action {
+        width: 100%;
     }
 
-    .info-item img {
-        max-height: 60vh;
+    .info-pdf-viewer {
+        max-height: 76vh;
+        border-radius: 7px;
     }
 
-    .info-viewer {
-        padding: 8px;
+    .info-pages {
+        padding: 6px;
+        gap: 8px;
     }
 
-    .info-viewer-image {
-        max-height: 85vh;
+    .info-viewer-controls {
+        gap: 5px;
+        padding: 6px;
     }
-
-    .info-viewer-close,
-    .info-viewer-prev,
-    .info-viewer-next {
-        width: 38px;
-        height: 38px;
-        font-size: 25px;
-    }
-
-    .info-viewer-close {
-        top: 10px;
-        right: 10px;
-    }
-
-    .info-viewer-prev {
-        left: 4px;
-    }
-
-    .info-viewer-next {
-        right: 4px;
-    }
-
 }
 
-/* ======================================
-   ACCESIBILIDAD
-====================================== */
-
 @media (prefers-reduced-motion: reduce) {
-
-    .info-gallery {
-        scroll-behavior: auto;
-    }
-
-    .info-item {
+    .info-action {
         transition: none;
     }
-
-    .info-viewer-close,
-    .info-viewer-prev,
-    .info-viewer-next {
-        transition: none;
-    }
-
 }
