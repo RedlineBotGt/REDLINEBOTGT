@@ -97,7 +97,7 @@ export function initializeClasificacion() {
 
         cell.className = "clasificacion-titulo-campeonato";
 
-        cell.colSpan = 11;
+        cell.colSpan = TOTAL_COLUMNS;
         cell.rowSpan = 1;
 
         cell.textContent = text;
@@ -129,7 +129,7 @@ export function initializeClasificacion() {
         const tbody = document.createElement("tbody");
 
         // ==================================
-        // FILAS 1 A 7: LOGOS Y TÍTULO
+        // FILAS 1 A 7: SOLO LOGOS
         // ==================================
 
         for (let rowIndex = 0; rowIndex < FILAS_LOGOS; rowIndex++) {
@@ -173,26 +173,30 @@ export function initializeClasificacion() {
                 );
             }
 
-            // FILA 5: TÍTULO C5:M7
-            if (rowIndex === 4) {
-
-                const originalRow = rows[rowIndex] || [];
-
-                const championshipText =
-                    "CLASIFICACIÓN GENERAL T3 CAMPEONATO INDIVIDUAL TOYOTA 86 Gr4";
-
-                tr.appendChild(
-                    createChampionshipCell(championshipText)
-                );
-            }
-
             tr.dataset.row = String(rowIndex + 1);
 
             tbody.appendChild(tr);
         }
 
         // ==================================
-        // FILAS 8 EN ADELANTE
+        // SUBTÍTULO: JUSTO DEBAJO DE LOS LOGOS
+        // ==================================
+
+        const titleRow = document.createElement("tr");
+        titleRow.className = "clasificacion-title-row";
+
+        const championshipText =
+            "CLASIFICACIÓN GENERAL T3 CAMPEONATO INDIVIDUAL TOYOTA 86 Gr4";
+
+        titleRow.appendChild(
+            createChampionshipCell(championshipText)
+        );
+
+        titleRow.dataset.row = "titulo";
+        tbody.appendChild(titleRow);
+
+        // ==================================
+        // DATOS DE LA HOJA: B8:P34
         // ==================================
 
         rows.forEach((row, index) => {
