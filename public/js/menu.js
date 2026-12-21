@@ -1,197 +1,101 @@
-
 // ======================================
-// WEBLINE GT - MENÚ FLOTANTE Y NAVEGACIÓN
+// WEBLINE GT - NAVEGACIÓN DESDE PRESENTACIÓN
 // ======================================
 
 import { initializeChat, closeChat } from "./chat.js";
 
-export function initializeMenu({
-    chatAlreadyInitialized = false
-} = {}) {
-
+export function initializeMenu({ chatAlreadyInitialized = false } = {}) {
     const menu = document.getElementById("floating-menu");
     const toggle = document.getElementById("menu-toggle");
     const panel = document.getElementById("menu-panel");
     const backdrop = document.getElementById("menu-backdrop");
-
-    const eventSection = document.getElementById("event-section");
-    const reglamentoSection = document.getElementById("reglamento-section");
-    const infoSection = document.getElementById("info-section");
-    const clasificacionSection = document.getElementById("clasificacion-section");
-    const chatSection = document.getElementById("chat-section");
-    const twitchSection = document.getElementById("twitch-section");
-    const calendarioSection = document.getElementById("calendario-section");
     const welcomeScreen = document.getElementById("welcome-screen");
 
-    if (
-        !menu ||
-        !toggle ||
-        !panel ||
-        !backdrop ||
-        !eventSection ||
-        !reglamentoSection ||
-        !infoSection ||
-        !clasificacionSection ||
-        !chatSection ||
-        !twitchSection ||
-        !calendarioSection
-    ) {
+    const sections = {
+        event: document.getElementById("event-section"),
+        reglamento: document.getElementById("reglamento-section"),
+        info: document.getElementById("info-section"),
+        clasificacion: document.getElementById("clasificacion-section"),
+        chat: document.getElementById("chat-section"),
+        twitch: document.getElementById("twitch-section"),
+        calendario: document.getElementById("calendario-section")
+    };
+
+    if (!menu || !toggle || !panel || !backdrop || !welcomeScreen ||
+        Object.values(sections).some(section => !section)) {
         console.error("[MENU] No se encontraron los elementos.");
         return;
     }
 
-    let currentSection = "event";
     let chatInitialized = chatAlreadyInitialized;
-
-    // ======================================
-    // ABRIR MENÚ
-    // ======================================
-
-    function openMenu() {
-        menu.classList.add("open");
-        backdrop.classList.add("visible");
-
-        toggle.setAttribute("aria-expanded", "true");
-        panel.setAttribute("aria-hidden", "false");
-    }
-
-    // ======================================
-    // CERRAR MENÚ
-    // ======================================
 
     function closeMenu() {
         menu.classList.remove("open");
         backdrop.classList.remove("visible");
-
         toggle.setAttribute("aria-expanded", "false");
         panel.setAttribute("aria-hidden", "true");
     }
 
-    // ======================================
-    // CAMBIAR APARTADO
-    // ======================================
+    function changeSection(section) {
+        if (!sections[section]) return;
 
-    function changeSection(section, fromUser = false) {
+        Object.entries(sections).forEach(([name, element]) => {
+            element.hidden = name !== section;
+        });
 
-        if (
-            section !== "event" &&
-            section !== "reglamento" &&
-            section !== "info" &&
-            section !== "clasificacion" &&
-            section !== "chat" &&
-            section !== "twitch" &&
-            section !== "calendario"
-        ) {
-            return;
-        }
+        welcomeScreen.hidden = true;
+        closeMenu();
 
-        currentSection = section;
-
-        eventSection.hidden = section !== "event";
-        reglamentoSection.hidden = section !== "reglamento";
-        infoSection.hidden = section !== "info";
-        clasificacionSection.hidden = section !== "clasificacion";
-        chatSection.hidden = section !== "chat";
-        twitchSection.hidden = section !== "twitch";
-        calendarioSection.hidden = section !== "calendario";
-
-        // La bienvenida solo desaparece cuando
-        // el usuario selecciona un apartado.
-
-        if (fromUser && welcomeScreen) {
-            welcomeScreen.hidden = true;
-        }
-
-        // Actualizar botón activo.
-
-        panel.querySelectorAll(".menu-button[data-section]")
-            .forEach(button => {
-
-                const active =
-                    button.dataset.section === section;
-
-                button.classList.toggle("active", active);
-                button.setAttribute(
-                    "aria-current",
-                    active ? "page" : "false"
-                );
-
-            });
-
-        // Inicializar el chat únicamente si todavía
-        // no se había iniciado en segundo plano.
+        panel.querySelectorAll(".menu-button[data-section]").forEach(button => {
+            const active = button.dataset.section === section;
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-current", active ? "page" : "false");
+        });
 
         if (section === "chat" && !chatInitialized) {
             initializeChat();
             chatInitialized = true;
-        }
-
-        // Mantener el comportamiento anterior
-        // al salir del apartado Chat.
-
-        if (section !== "chat" && chatInitialized) {
+        } else if (section !== "chat" && chatInitialized) {
             closeChat();
         }
 
-        closeMenu();
+        toggle.setAttribute("aria-label", "Volver a la presentación");
+        toggle.classList.add("is-back");
     }
 
-    // ======================================
-    // BOTÓN DEL MENÚ
-    // ======================================
+    function showWelcome() {
+        Object.values(sections).forEach(section => { section.hidden = true; });
+        welcomeScreen.hidden = false;
+        closeMenu();
+        if (chatInitialized) closeChat();
+        toggle.setAttribute("aria-label", "Volver a la presentación");
+        toggle.classList.remove("is-back");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
 
-    toggle.addEventListener("click", () => {
-
-        if (menu.classList.contains("open")) {
-            closeMenu();
-        } else {
-            openMenu();
-        }
-
+    // Los botones de la presentación abren directamente cada sección.
+    welcomeScreen.querySelectorAll(".welcome-option[data-section]").forEach(button => {
+        button.addEventListener("click", () => changeSection(button.dataset.section));
     });
 
-    // ======================================
-    // CERRAR AL TOCAR FUERA
-    // ======================================
+    // El icono flotante funciona como botón de regreso a la presentación.
+    toggle.addEventListener("click", showWelcome);
+
+    // Se conserva la navegación secundaria del panel por compatibilidad.
+    panel.querySelectorAll(".menu-button[data-section]").forEach(button => {
+        button.addEventListener("click", () => changeSection(button.dataset.section));
+    });
 
     backdrop.addEventListener("click", closeMenu);
-
-    // ======================================
-    // CERRAR CON ESCAPE
-    // ======================================
-
     document.addEventListener("keydown", event => {
-
-        if (event.key === "Escape") {
-            closeMenu();
-        }
-
+        if (event.key === "Escape") closeMenu();
     });
 
-    // ======================================
-    // SELECCIONAR APARTADO
-    // ======================================
+    // La presentación es siempre la pantalla inicial.
+    Object.values(sections).forEach(section => { section.hidden = true; });
+    welcomeScreen.hidden = false;
+    toggle.classList.remove("is-back");
+    toggle.setAttribute("aria-label", "Volver a la presentación");
 
-    panel.querySelectorAll(".menu-button[data-section]")
-        .forEach(button => {
-
-            button.addEventListener("click", () => {
-
-                changeSection(button.dataset.section, true);
-
-            });
-
-        });
-
-    // ======================================
-    // ESTADO INICIAL
-    // ======================================
-
-    // Mostrar Evento detrás de la bienvenida,
-    // sin ocultar todavía la pantalla inicial.
-
-    changeSection(currentSection, false);
-
-    console.log("[MENU] Navegación inicializada.");
-
+    console.log("[MENU] Navegación desde presentación inicializada.");
 }
