@@ -225,7 +225,8 @@ export function initializeClasificacion() {
         // FINALIZAR TABLA
         // ==================================
 
-        table.appendChild(colgroup);\n        table.appendChild(tbody);
+        table.appendChild(colgroup);
+        table.appendChild(tbody);
 
         const wrapper = document.createElement("div");
 
