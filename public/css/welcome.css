@@ -332,7 +332,13 @@
 
 .welcome-options > .welcome-option {
     width: 100%;
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    column-gap: 9px;
+    align-items: center;
+    color: #fff;
     font: inherit;
+    font-size: 23px;
     text-align: left;
     border: 1px solid #343434;
     border-radius: 10px;
@@ -374,4 +380,10 @@
     .welcome-options > .welcome-option {
         transition: none;
     }
+}
+
+
+/* El botón de regreso solo aparece dentro de una sección. */
+.menu-toggle:not(.is-back) {
+    display: none;
 }
