@@ -201,14 +201,24 @@
             <h1 class="page-title">ℹ️ INFO</h1>
 
             <p class="info-intro">
-                Desliza lateralmente para consultar la información
-                de REDLINE GTCUP.
+                Consulta la configuración técnica de la sala de REDLINE GT CUP 3.
             </p>
 
-            <div
-                id="info-gallery"
-                class="info-gallery"
-            ></div>
+            <div class="info-toolbar">
+                <button id="info-download" class="info-action" type="button">⬇ DESCARGAR PDF</button>
+            </div>
+
+            <div class="info-pdf-viewer">
+                <div class="info-viewer-controls">
+                    <button id="info-prev" type="button" disabled>‹</button>
+                    <span id="info-page">Cargando configuración…</span>
+                    <button id="info-next" type="button" disabled>›</button>
+                    <span class="info-control-spacer"></span>
+                    <button id="info-zoom-out" type="button" aria-label="Reducir zoom">−</button>
+                    <button id="info-zoom-in" type="button" aria-label="Aumentar zoom">+</button>
+                </div>
+                <div id="info-pages" class="info-pages" aria-label="Configuración de sala PDF"></div>
+            </div>
         </section>
 
         <!-- APARTADO CLASIFICACIÓN -->
