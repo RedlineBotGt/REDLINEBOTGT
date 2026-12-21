@@ -1,273 +1,146 @@
 // ======================================
-// WEBLINE GT - APARTADO INFO
+// WEBLINE GT - INFO / CONFIGURACIÓN T3
+// Visor PDF.js integrado en la web
 // ======================================
 
-import IMAGENES from "../images/info.js";
+const PDF_URL = "/docs/Configuraci%C3%B3n%20de%20Sala%20-%20REDLINE%20GT%20CUP%203%20(2)%20(1).pdf";
+const PDFJS_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
+const PDFJS_WORKER_URL = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
 
 export function initializeInfo() {
-
     const section = document.getElementById("info-section");
-    const gallery = document.getElementById("info-gallery");
+    const pagesContainer = document.getElementById("info-pages");
+    const pageLabel = document.getElementById("info-page");
+    const downloadButton = document.getElementById("info-download");
+    const previousButton = document.getElementById("info-prev");
+    const nextButton = document.getElementById("info-next");
+    const zoomOutButton = document.getElementById("info-zoom-out");
+    const zoomInButton = document.getElementById("info-zoom-in");
 
-    if (!section || !gallery) {
-        console.error("[INFO] No se encontraron los elementos.");
+    if (!section || !pagesContainer || !pageLabel || !downloadButton) {
+        console.error("[INFO] No se encontró el visor PDF.");
         return;
     }
 
-    // Evitar inicializaciones duplicadas.
+    if (section.dataset.initialized === "true") return;
+    section.dataset.initialized = "true";
 
-    if (gallery.dataset.initialized === "true") {
-        return;
-    }
+    let pdfDocument = null;
+    let currentPage = 1;
+    let zoom = 1;
+    let pageCanvases = [];
+    let rendering = false;
 
-    gallery.dataset.initialized = "true";
+    const updateControls = () => {
+        pageLabel.textContent = pdfDocument
+            ? `${currentPage} / ${pdfDocument.numPages} páginas`
+            : "Cargando configuración…";
+        previousButton.disabled = !pdfDocument || currentPage <= 1;
+        nextButton.disabled = !pdfDocument || currentPage >= pdfDocument.numPages;
+    };
 
-    // ======================================
-    // OBTENER Y ORDENAR LAS IMÁGENES
-    // ======================================
+    const renderPages = async () => {
+        if (!pdfDocument || rendering) return;
+        rendering = true;
+        pagesContainer.replaceChildren();
+        pageCanvases = [];
 
-    const imagenes = Object.entries(IMAGENES)
-        .filter(([key, url]) => {
-            return /^info\d+$/.test(key) &&
-                typeof url === "string" &&
-                url.startsWith("https://");
-        })
-        .sort((a, b) => {
-            const numeroA = Number(a[0].replace("info", ""));
-            const numeroB = Number(b[0].replace("info", ""));
+        try {
+            const containerWidth = Math.max(280, pagesContainer.clientWidth - 24);
+            for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber++) {
+                const page = await pdfDocument.getPage(pageNumber);
+                const baseViewport = page.getViewport({ scale: 1 });
+                const scale = Math.min(1.6, (containerWidth / baseViewport.width) * zoom);
+                const viewport = page.getViewport({ scale });
+                const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+                const canvas = document.createElement("canvas");
+                const context = canvas.getContext("2d", { alpha: false });
 
-            return numeroA - numeroB;
-        })
-        .map(([key, url]) => ({
-            numero: Number(key.replace("info", "")),
-            url
-        }));
+                canvas.className = "info-page-canvas";
+                canvas.dataset.page = String(pageNumber);
+                canvas.width = Math.floor(viewport.width * pixelRatio);
+                canvas.height = Math.floor(viewport.height * pixelRatio);
+                canvas.style.width = `${Math.floor(viewport.width)}px`;
+                canvas.style.height = `${Math.floor(viewport.height)}px`;
+                pagesContainer.appendChild(canvas);
+                pageCanvases.push(canvas);
 
-    if (imagenes.length === 0) {
-        gallery.innerHTML = `
-            <p class="message">
-                No hay imágenes disponibles.
-            </p>
-        `;
+                await page.render({
+                    canvasContext: context,
+                    viewport,
+                    transform: pixelRatio === 1 ? null : [pixelRatio, 0, 0, pixelRatio, 0, 0]
+                }).promise;
+            }
+        } catch (error) {
+            console.error("[INFO] Error al representar una página:", error);
+            pagesContainer.innerHTML = '<p class="info-viewer-error">No se ha podido mostrar la configuración. Comprueba tu conexión e inténtalo de nuevo.</p>';
+        } finally {
+            rendering = false;
+        }
+    };
 
-        console.error("[INFO] No se encontraron imágenes.");
-        return;
-    }
-
-    // ======================================
-    // CREAR GALERÍA
-    // ======================================
-
-    imagenes.forEach((imagen, index) => {
-
-        const item = document.createElement("button");
-
-        item.type = "button";
-        item.className = "info-item";
-        item.setAttribute(
-            "aria-label",
-            `Ampliar imagen ${imagen.numero}`
-        );
-
-        const img = document.createElement("img");
-
-        img.src = imagen.url;
-        img.alt = `Información WEBLINE GT ${imagen.numero}`;
-        img.loading = index === 0 ? "eager" : "lazy";
-        img.decoding = "async";
-
-        const numero = document.createElement("span");
-
-        numero.className = "info-number";
-        numero.textContent = `INFO ${imagen.numero}`;
-
-        item.appendChild(img);
-        item.appendChild(numero);
-
-        item.addEventListener("click", () => {
-            abrirImagen(index);
-        });
-
-        gallery.appendChild(item);
-
+    previousButton.addEventListener("click", () => {
+        currentPage = Math.max(1, currentPage - 1);
+        updateControls();
+        pageCanvases[currentPage - 1]?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
 
-    // ======================================
-    // VISOR DE IMÁGENES
-    // ======================================
-
-    const viewer = document.createElement("div");
-
-    viewer.className = "info-viewer";
-    viewer.setAttribute("role", "dialog");
-    viewer.setAttribute("aria-modal", "true");
-    viewer.setAttribute("aria-label", "Visor de información");
-    viewer.hidden = true;
-
-    viewer.innerHTML = `
-        <div class="info-viewer-content">
-
-            <button
-                type="button"
-                class="info-viewer-close"
-                aria-label="Cerrar"
-            >
-                ×
-            </button>
-
-            <button
-                type="button"
-                class="info-viewer-prev"
-                aria-label="Imagen anterior"
-            >
-                ‹
-            </button>
-
-            <img
-                class="info-viewer-image"
-                alt=""
-            >
-
-            <button
-                type="button"
-                class="info-viewer-next"
-                aria-label="Imagen siguiente"
-            >
-                ›
-            </button>
-
-            <div class="info-viewer-counter"></div>
-
-        </div>
-    `;
-
-    document.body.appendChild(viewer);
-
-    const viewerImage = viewer.querySelector(".info-viewer-image");
-    const counter = viewer.querySelector(".info-viewer-counter");
-
-    const closeButton = viewer.querySelector(".info-viewer-close");
-    const prevButton = viewer.querySelector(".info-viewer-prev");
-    const nextButton = viewer.querySelector(".info-viewer-next");
-
-    let currentIndex = 0;
-    let previousFocus = null;
-
-    // ======================================
-    // MOSTRAR IMAGEN
-    // ======================================
-
-    function mostrarImagen(index) {
-
-        currentIndex =
-            (index + imagenes.length) % imagenes.length;
-
-        const imagen = imagenes[currentIndex];
-
-        viewerImage.src = imagen.url;
-        viewerImage.alt = `Información WEBLINE GT ${imagen.numero}`;
-
-        counter.textContent =
-            `${currentIndex + 1} / ${imagenes.length}`;
-
-    }
-
-    // ======================================
-    // ABRIR VISOR
-    // ======================================
-
-    function abrirImagen(index) {
-
-        previousFocus = document.activeElement;
-
-        mostrarImagen(index);
-
-        viewer.hidden = false;
-
-        document.body.classList.add("info-viewer-open");
-
-        closeButton.focus();
-
-    }
-
-    // ======================================
-    // CERRAR VISOR
-    // ======================================
-
-    function cerrarImagen() {
-
-        if (viewer.hidden) {
-            return;
-        }
-
-        viewer.hidden = true;
-
-        viewerImage.removeAttribute("src");
-
-        document.body.classList.remove("info-viewer-open");
-
-        if (previousFocus) {
-            previousFocus.focus();
-        }
-
-    }
-
-    // ======================================
-    // NAVEGACIÓN
-    // ======================================
-
-    function imagenAnterior() {
-        mostrarImagen(currentIndex - 1);
-    }
-
-    function imagenSiguiente() {
-        mostrarImagen(currentIndex + 1);
-    }
-
-    closeButton.addEventListener("click", cerrarImagen);
-
-    prevButton.addEventListener("click", imagenAnterior);
-
-    nextButton.addEventListener("click", imagenSiguiente);
-
-    // ======================================
-    // CERRAR AL TOCAR EL FONDO
-    // ======================================
-
-    viewer.addEventListener("click", event => {
-
-        if (event.target === viewer) {
-            cerrarImagen();
-        }
-
+    nextButton.addEventListener("click", () => {
+        currentPage = Math.min(pdfDocument?.numPages || 1, currentPage + 1);
+        updateControls();
+        pageCanvases[currentPage - 1]?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
 
-    // ======================================
-    // TECLADO
-    // ======================================
-
-    document.addEventListener("keydown", event => {
-
-        if (viewer.hidden) {
-            return;
-        }
-
-        if (event.key === "Escape") {
-            cerrarImagen();
-        }
-
-        if (event.key === "ArrowLeft") {
-            imagenAnterior();
-        }
-
-        if (event.key === "ArrowRight") {
-            imagenSiguiente();
-        }
-
+    zoomOutButton.addEventListener("click", async () => {
+        if (zoom <= 0.7) return;
+        zoom = Math.max(0.7, +(zoom - 0.15).toFixed(2));
+        await renderPages();
     });
 
-    console.log(
-        `[INFO] Galería inicializada con ${imagenes.length} imágenes.`
-    );
+    zoomInButton.addEventListener("click", async () => {
+        if (zoom >= 2) return;
+        zoom = Math.min(2, +(zoom + 0.15).toFixed(2));
+        await renderPages();
+    });
 
+    downloadButton.addEventListener("click", async () => {
+        const originalText = downloadButton.textContent;
+        downloadButton.disabled = true;
+        downloadButton.textContent = "PREPARANDO DESCARGA…";
+        try {
+            const response = await fetch(PDF_URL);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const blob = await response.blob();
+            const objectUrl = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = objectUrl;
+            link.download = "Configuracion-de-Sala-REDLINE-GT-CUP-3.pdf";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        } catch (error) {
+            console.error("[INFO] Error al descargar el PDF:", error);
+            window.alert("No se ha podido descargar la configuración. Inténtalo de nuevo.");
+        } finally {
+            downloadButton.disabled = false;
+            downloadButton.textContent = originalText;
+        }
+    });
+
+    (async () => {
+        try {
+            const pdfjs = await import(PDFJS_URL);
+            pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+            const loadingTask = pdfjs.getDocument(PDF_URL);
+            pdfDocument = await loadingTask.promise;
+            updateControls();
+            await renderPages();
+            console.log(`[INFO] PDF cargado: ${pdfDocument.numPages} páginas.`);
+        } catch (error) {
+            console.error("[INFO] No se pudo cargar el PDF:", error);
+            pageLabel.textContent = "No se pudo cargar la configuración";
+            pagesContainer.innerHTML = '<p class="info-viewer-error">No se ha podido cargar la configuración. Comprueba tu conexión e inténtalo de nuevo.</p>';
+        }
+    })();
 }
