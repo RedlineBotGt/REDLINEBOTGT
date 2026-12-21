@@ -187,7 +187,8 @@ export function initializeClasificacion() {
                 const originalRow = rows[rowIndex] || [];
 
                 const championshipText =
-                    originalRow[1] ?? "";
+                    originalRow[1]?.trim() ||
+                    "CLASIFICACIÓN GENERAL T3 CAMPEONATO INDIVIDUAL TOYOTA 86 Gr4";
 
                 tr.appendChild(
                     createChampionshipCell(championshipText)
