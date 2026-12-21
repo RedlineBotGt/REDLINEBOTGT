@@ -324,3 +324,54 @@
         animation: none;
     }
 }
+
+
+/* =========================================
+   ACCESOS DIRECTOS DE LA PRESENTACIÓN
+   ========================================= */
+
+.welcome-options > .welcome-option {
+    width: 100%;
+    font: inherit;
+    text-align: left;
+    border: 1px solid #343434;
+    border-radius: 10px;
+    padding: 11px 12px;
+    background: rgba(255,255,255,0.025);
+    cursor: pointer;
+    transition: background .2s ease, border-color .2s ease, transform .2s ease;
+}
+
+.welcome-options > .welcome-option:hover,
+.welcome-options > .welcome-option:focus-visible {
+    background: #202020;
+    border-color: var(--red, #d71920);
+    outline: none;
+}
+
+.welcome-options > .welcome-option:active {
+    transform: scale(.99);
+}
+
+/* El logo del botón flotante incorpora una flecha de regreso. */
+.menu-toggle.is-back::after {
+    content: "↶";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 37px;
+    font-weight: 900;
+    line-height: 1;
+    background: rgba(0,0,0,.58);
+    text-shadow: 0 2px 5px #000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .welcome-options > .welcome-option {
+        transition: none;
+    }
+}
