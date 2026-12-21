@@ -340,23 +340,29 @@
     font: inherit;
     font-size: 23px;
     text-align: left;
-    border: 1px solid #343434;
-    border-radius: 10px;
-    padding: 11px 12px;
-    background: rgba(255,255,255,0.025);
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    appearance: none;
+    -webkit-appearance: none;
     cursor: pointer;
-    transition: background .2s ease, border-color .2s ease, transform .2s ease;
+    pointer-events: auto;
 }
 
-.welcome-options > .welcome-option:hover,
+.welcome-options > .welcome-option:hover {
+    background: transparent;
+}
+
 .welcome-options > .welcome-option:focus-visible {
-    background: #202020;
-    border-color: var(--red, #d71920);
-    outline: none;
+    outline: 1px solid var(--red, #d71920);
+    outline-offset: 4px;
+    border-radius: 3px;
 }
 
 .welcome-options > .welcome-option:active {
-    transform: scale(.99);
+    opacity: .8;
 }
 
 /* El logo del botón flotante incorpora una flecha de regreso. */
