@@ -154,6 +154,18 @@
     padding: 2px;
 }
 
+/* La clasificación conserva sus 15 columnas B:P.
+   En pantallas estrechas se desplaza horizontalmente, no se recortan. */
+.clasificacion-data-table {
+    width: max-content;
+    min-width: 1125px;
+    table-layout: auto;
+}
+
+.clasificacion-data-table td {
+    min-width: 62px;
+}
+
 /* =========================================
    CABECERAS
    ========================================= */
