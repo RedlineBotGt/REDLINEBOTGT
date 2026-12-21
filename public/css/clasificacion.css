@@ -118,12 +118,16 @@
     padding: 3px;
 }
 
+.clasificacion-table .logo-horizontal img {
+    transform: scale(1.15);
+}
+
 .clasificacion-table .logo-gt7 {
     padding: 2px;
 }
 
 .clasificacion-table .logo-gt7 img {
-    transform: scale(1.35);
+    transform: scale(1.05);
 }
 
 /* =========================================
