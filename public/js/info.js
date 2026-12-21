@@ -1,6 +1,7 @@
 // ======================================
 // WEBLINE GT - INFO / CONFIGURACIÓN T3
 // Visor PDF.js integrado en la web
+// Archivo oficial: Configuración de Sala - REDLINE GT CUP 3 (2) (2).pdf
 // ======================================
 
 const PDF_URL = "/docs/Configuraci%C3%B3n%20de%20Sala%20-%20REDLINE%20GT%20CUP%203%20(2)%20(2).pdf";
