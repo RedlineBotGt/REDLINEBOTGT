@@ -60,8 +60,7 @@
 .clasificacion-table-wrapper {
     width: 100%;
     overflow-x: auto;
-    overflow-y: auto;
-    max-height: 78vh;
+    overflow-y: visible;
 
     border: 1px solid var(--border);
     border-radius: 7px;
@@ -270,9 +269,6 @@
         padding: 2px;
     }
 
-    .clasificacion-table-wrapper {
-        max-height: 78vh;
-    }
 }
 
 /* Siete filas vacías entre las imágenes y el subtítulo/rango */
