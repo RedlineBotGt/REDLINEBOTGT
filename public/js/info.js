@@ -30,6 +30,19 @@ export function initializeInfo() {
     let zoom = 1;
     let pageCanvases = [];
     let rendering = false;
+    let hasRendered = false;
+
+    const renderWhenVisible = () => {
+        if (!pdfDocument || section.hidden || rendering || hasRendered) return;
+        requestAnimationFrame(async () => {
+            if (section.hidden || hasRendered) return;
+            await renderPages();
+            hasRendered = true;
+        });
+    };
+
+    const visibilityObserver = new MutationObserver(renderWhenVisible);
+    visibilityObserver.observe(section, { attributes: true, attributeFilter: ["hidden"] });
 
     const updateControls = () => {
         pageLabel.textContent = pdfDocument
@@ -135,7 +148,7 @@ export function initializeInfo() {
             const loadingTask = pdfjs.getDocument(PDF_URL);
             pdfDocument = await loadingTask.promise;
             updateControls();
-            await renderPages();
+            renderWhenVisible();
             console.log(`[INFO] PDF cargado: ${pdfDocument.numPages} páginas.`);
         } catch (error) {
             console.error("[INFO] No se pudo cargar el PDF:", error);
