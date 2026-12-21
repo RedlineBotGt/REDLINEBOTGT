@@ -74,11 +74,11 @@
    ========================================= */
 
 .clasificacion-table {
-    width: 100%;
-    min-width: 820px;
+    width: max-content;
+    min-width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    table-layout: fixed;
+    table-layout: auto;
     color: var(--text);
     font-size: 10px;
 }
@@ -202,7 +202,8 @@
     }
 
     .clasificacion-table {
-        min-width: 760px;
+        width: max-content;
+        min-width: 100%;
         font-size: 9px;
     }
 
