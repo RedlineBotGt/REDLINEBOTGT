@@ -122,24 +122,22 @@ export function initializeClasificacion() {
             return;
         }
 
-        const table = document.createElement("table");
-
-        table.className = "clasificacion-table";
-
-        const tbody = document.createElement("tbody");
+        // CONTENEDOR GENERAL: LOGOS, SUBTÍTULO Y CLASIFICACIÓN
+        const wrapper = document.createElement("div");
+        wrapper.className = "clasificacion-table-wrapper";
 
         // ==================================
-        // FILAS 1 A 7: SOLO LOGOS
+        // 1. BLOQUE DE LOGOTIPOS
         // ==================================
+        const logoTable = document.createElement("table");
+        logoTable.className = "clasificacion-table clasificacion-logos-table";
+
+        const logoBody = document.createElement("tbody");
 
         for (let rowIndex = 0; rowIndex < FILAS_LOGOS; rowIndex++) {
-
             const tr = document.createElement("tr");
 
-            // PRIMERA FILA: LOGOS
             if (rowIndex === 0) {
-
-                // B1:C7
                 tr.appendChild(
                     createLogoCell(
                         "logo-cup",
@@ -150,7 +148,6 @@ export function initializeClasificacion() {
                     )
                 );
 
-                // D1:M4
                 tr.appendChild(
                     createLogoCell(
                         "logo-horizontal",
@@ -161,7 +158,6 @@ export function initializeClasificacion() {
                     )
                 );
 
-                // N1:N7
                 tr.appendChild(
                     createLogoCell(
                         "logo-gt7",
@@ -173,65 +169,49 @@ export function initializeClasificacion() {
                 );
             }
 
-            tr.dataset.row = String(rowIndex + 1);
-
-            tbody.appendChild(tr);
+            logoBody.appendChild(tr);
         }
 
-        // ==================================
-        // SUBTÍTULO: JUSTO DEBAJO DE LOS LOGOS
-        // ==================================
+        logoTable.appendChild(logoBody);
+        wrapper.appendChild(logoTable);
 
-        const titleRow = document.createElement("tr");
-        titleRow.className = "clasificacion-title-row";
-
-        const championshipText =
+        // ==================================
+        // 2. SUBTÍTULO DEBAJO DE LAS IMÁGENES
+        // ==================================
+        const championshipTitle = document.createElement("div");
+        championshipTitle.className = "clasificacion-titulo-campeonato";
+        championshipTitle.textContent =
             "CLASIFICACIÓN GENERAL T3 CAMPEONATO INDIVIDUAL TOYOTA 86 Gr4";
+        championshipTitle.style.cssText =
+            "display:block;width:100%;box-sizing:border-box;padding:10px 6px;" +
+            "background:#111;color:#00ff66;font-weight:900;text-align:center;" +
+            "font-size:12px;border-bottom:2px solid #00ff66;";
 
-        titleRow.appendChild(
-            createChampionshipCell(championshipText)
-        );
-
-        titleRow.dataset.row = "titulo";
-        tbody.appendChild(titleRow);
+        wrapper.appendChild(championshipTitle);
 
         // ==================================
-        // DATOS DE LA HOJA: B8:P34
+        // 3. TABLA COMPLETA DE DATOS B8:P34
         // ==================================
+        const dataTable = document.createElement("table");
+        dataTable.className = "clasificacion-table";
+
+        const dataBody = document.createElement("tbody");
 
         rows.forEach((row, index) => {
-
             const tr = document.createElement("tr");
 
-            for (
-                let column = 0;
-                column < TOTAL_COLUMNS;
-                column++
-            ) {
-
+            for (let column = 0; column < TOTAL_COLUMNS; column++) {
                 const td = document.createElement("td");
-
                 td.textContent = row[column] ?? "";
-
                 tr.appendChild(td);
             }
 
             tr.dataset.row = String(index + 8);
-
-            tbody.appendChild(tr);
+            dataBody.appendChild(tr);
         });
 
-        // ==================================
-        // FINALIZAR TABLA
-        // ==================================
-
-        table.appendChild(tbody);
-
-        const wrapper = document.createElement("div");
-
-        wrapper.className = "clasificacion-table-wrapper";
-
-        wrapper.appendChild(table);
+        dataTable.appendChild(dataBody);
+        wrapper.appendChild(dataTable);
 
         container.replaceChildren(wrapper);
 
