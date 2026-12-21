@@ -18,7 +18,7 @@ export function initializeTwitch() {
     // CONFIGURACIÓN DEL CANAL
     // ======================================
 
-    const CHANNEL = "pollo_racinggt";
+    const CHANNEL = "chini81_sport_gt";
 
     // ======================================
     // CREAR REPRODUCTOR
