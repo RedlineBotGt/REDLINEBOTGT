@@ -1,6 +1,6 @@
 import { MongoClient, Collection } from "mongodb";
 
-const CHANNEL_ID = "1563193909381693580";
+const CHANNEL_ID = "1579676363932307466";
 const DATABASE_NAME = "redline_bot";
 const COLLECTION_NAME = "event_jobs";
 
