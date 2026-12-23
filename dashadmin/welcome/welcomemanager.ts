@@ -66,12 +66,12 @@ export function setupWelcomeSystem(client: Client) {
             const embed = new EmbedBuilder()
                 .setColor(0x00FF00)
                 .setTitle('🏁 ¡Nuevo Piloto en la Pista!')
-                .setDescription(`${formattedText}\n\n**ID usuario:** ${member.id}\n**ID canal:** ${channel.id}`)
+                .setDescription(formattedText)
                 .setThumbnail(member.user.displayAvatarURL({ forceStatic: false }))
                 .setFooter({ text: member.guild.name, iconURL: member.guild.iconURL() || undefined })
                 .setTimestamp();
 
-            await channel.send({ content: `<@${member.id}> | Usuario ID: ${member.id} | Canal ID: ${channel.id}`, embeds: [embed] });
+            await channel.send({ content: `<@${member.id}>`, embeds: [embed] });
         } catch (error) {
             console.error('❌ Error en el evento guildMemberAdd:', error);
         }
