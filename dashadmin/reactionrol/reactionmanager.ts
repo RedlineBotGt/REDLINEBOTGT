@@ -861,16 +861,16 @@ export async function handleRrRoleAction(
             return true;
         }
 
-        let action: 'asignado' | 'retirado';
         if (member.roles.cache.has(config.roleId)) {
-            await member.roles.remove(config.roleId);
-            action = 'retirado';
-            await interaction.editReply({ content: `❌ Se te ha **retirado** el rol **${role.name}**.` });
-        } else {
-            await member.roles.add(config.roleId, `Reaction Role · Canal ID: ${interaction.channelId}`);
-            action = 'asignado';
-            await interaction.editReply({ content: `✅ ¡Se te ha **asignado** el rol **${role.name}** correctamente!` });
+            await interaction.editReply({
+                content: `ℹ️ Ya tienes el rol **${role.name}**. No se ha realizado ningún cambio.`
+            });
+            return true;
         }
+
+        const action: 'asignado' = 'asignado';
+        await member.roles.add(config.roleId, `Reaction Role · Canal ID: ${interaction.channelId}`);
+        await interaction.editReply({ content: `✅ ¡Se te ha **asignado** el rol **${role.name}** correctamente!` });
         const normalizedRoleName = role.name
             .normalize('NFD')
             .replace(/[\u0300-\u036f]/g, '')
