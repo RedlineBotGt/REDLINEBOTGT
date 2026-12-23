@@ -517,12 +517,20 @@ export async function handleEventRsvpButton(interaction: ButtonInteraction): Pro
         return true;
     }
 
-    // En las dos carreras de Prequaly 3, cualquier piloto puede elegir
-    // Titular o Reserva sin necesitar los roles correspondientes.
-    // El resto de eventos conserva íntegramente la restricción habitual.
-    const isPrequaly3Event = /pre[-\s]?qualy\s*3/i.test(String(eventDoc.title || ''));
+    // En Prequaly 3, el único requisito de acceso a los cuatro botones RSVP
+    // es tener el rol de inscripción T3. En el resto se mantienen las reglas
+    // habituales de Titular y Reserva.
+    const isPrequaly3Event = /pre[-\\s]?qualy\\s*3/i.test(String(eventDoc.title || ''));
 
-    if (!isPrequaly3Event) {
+    if (isPrequaly3Event) {
+        if (!member.roles.cache.has('1577775671923707944')) {
+            await interaction.reply({
+                content: '❌ Para inscribirte en las carreras de **Prequaly 3** necesitas tener el rol de **Inscripción T3**.',
+                flags: [MessageFlags.Ephemeral]
+            });
+            return true;
+        }
+    } else {
         const isTitular = member.roles.cache.some(
             r => r.name.toLowerCase().includes('titular')
         );
