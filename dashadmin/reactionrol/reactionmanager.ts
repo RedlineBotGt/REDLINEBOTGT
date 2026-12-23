@@ -194,11 +194,14 @@ export async function handleRrChannelSelect(
             .setTitle('Configurar Reaction Role');
         const contentInput = new TextInputBuilder().setCustomId('rr_input_content').setStyle(TextInputStyle.Paragraph)
             .setPlaceholder('Ej: Si te interesa participar, responde a este mensaje mencionando @Comisario.').setRequired(true);
+        const buttonLabelInput = new TextInputBuilder().setCustomId('rr_input_button_label').setStyle(TextInputStyle.Short)
+            .setPlaceholder('GTCUP3').setMaxLength(80).setRequired(false);
         const emojiInput = new TextInputBuilder().setCustomId('rr_input_emoji').setStyle(TextInputStyle.Short)
             .setPlaceholder('Opcional').setRequired(false);
         const imageUpload = new FileUploadBuilder().setCustomId('rr_input_image').setMinValues(0).setMaxValues(1).setRequired(false);
         modal.addLabelComponents(
             new LabelBuilder().setLabel('Texto del mensaje').setTextInputComponent(contentInput),
+            new LabelBuilder().setLabel('Nombre del botón (opcional)').setTextInputComponent(buttonLabelInput),
             new LabelBuilder().setLabel('Icono / Emoji para el botón').setTextInputComponent(emojiInput),
             new LabelBuilder().setLabel('Imagen (opcional)').setDescription('Puedes seleccionar una imagen desde la galería de tu móvil.').setFileUploadComponent(imageUpload)
         );
@@ -439,6 +442,7 @@ export async function handleRrContentSubmit(
     const submittedText = interaction.fields.getTextInputValue('rr_input_content').trim();
     const messageText = isEditModal && !submittedText ? existingConfig.content : submittedText;
     const emoji = interaction.fields.getTextInputValue('rr_input_emoji').trim();
+    const submittedButtonLabel = interaction.fields.getTextInputValue('rr_input_button_label').trim();
 
     const uploadedImages = Array.from(
         interaction.fields.getUploadedFiles('rr_input_image')?.values() ?? []
@@ -504,19 +508,21 @@ export async function handleRrContentSubmit(
             ? messageText.replace(roleMentionPattern, `<@&${mentionRole.id}>`)
             : messageText;
 
-        const button = new ButtonBuilder()
-            .setCustomId(customButtonId)
-            .setLabel('GTCUP3')
-            .setStyle(ButtonStyle.Primary);
-
-        if (emoji) button.setEmoji(emoji);
-        else if (isEditModal) {
+        let oldButton: any = null;
+        if (isEditModal) {
             const oldChannelForButton = await guild.channels.fetch(existingConfig.channelId);
             const oldMessageForButton = oldChannelForButton?.isTextBased() && 'messages' in oldChannelForButton
                 ? await oldChannelForButton.messages.fetch(messageId!).catch(() => null) : null;
-            const oldEmoji = oldMessageForButton?.components?.[0]?.components?.[0]?.emoji;
-            if (oldEmoji) button.setEmoji(oldEmoji);
+            oldButton = oldMessageForButton?.components?.[0]?.components?.[0] || null;
         }
+        const buttonLabel = (submittedButtonLabel || oldButton?.label || 'GTCUP3').slice(0, 80);
+        const button = new ButtonBuilder()
+            .setCustomId(customButtonId)
+            .setLabel(buttonLabel)
+            .setStyle(ButtonStyle.Primary);
+
+        if (emoji) button.setEmoji(emoji);
+        else if (oldButton?.emoji) button.setEmoji(oldButton.emoji);
 
         const actionRow = new ActionRowBuilder<ButtonBuilder>()
             .addComponents(button);
@@ -567,7 +573,7 @@ export async function handleRrContentSubmit(
                 mentionRoleId: mentionRole?.id || null, mentionRoleName: mentionRole?.name || null,
                 avisoChannelId: avisoChannelId || existingConfig.avisoChannelId || null,
                 avisoChannelName: avisoChannel?.name || existingConfig.avisoChannelName || null,
-                content: finalMessageText, updatedAt: new Date()
+                content: finalMessageText, buttonLabel, updatedAt: new Date()
             }});
             rrEditSessions.delete(interaction.user.id);
         } else {
@@ -581,7 +587,7 @@ export async function handleRrContentSubmit(
                 mentionRoleId: mentionRole?.id || null, mentionRoleName: mentionRole?.name || null,
                 avisoChannelId,
                 avisoChannelName: avisoChannel?.name || null,
-                content: finalMessageText, createdAt: new Date()
+                content: finalMessageText, buttonLabel, createdAt: new Date()
             });
         }
 
@@ -695,12 +701,15 @@ export async function handleRrManageAction(interaction: ButtonInteraction): Prom
             .setTitle('Editar contenido');
         const contentInput = new TextInputBuilder().setCustomId('rr_input_content')
             .setStyle(TextInputStyle.Paragraph).setValue(editableText.slice(0, 2000)).setRequired(false);
+        const buttonLabelInput = new TextInputBuilder().setCustomId('rr_input_button_label')
+            .setStyle(TextInputStyle.Short).setValue((oldButton?.label || 'GTCUP3').slice(0, 80)).setMaxLength(80).setRequired(false);
         const emojiInput = new TextInputBuilder().setCustomId('rr_input_emoji')
             .setStyle(TextInputStyle.Short).setValue(oldEmoji.slice(0, 100)).setRequired(false);
         const imageUpload = new FileUploadBuilder().setCustomId('rr_input_image')
             .setMinValues(0).setMaxValues(1).setRequired(false);
         modal.addLabelComponents(
             new LabelBuilder().setLabel('Texto (vacío = conservar)').setTextInputComponent(contentInput),
+            new LabelBuilder().setLabel('Nombre del botón (máx. 80)').setTextInputComponent(buttonLabelInput),
             new LabelBuilder().setLabel('Emoji del botón (vacío = conservar)').setTextInputComponent(emojiInput),
             new LabelBuilder().setLabel('Nueva imagen (opcional)').setDescription('Si no adjuntas una imagen, se conserva la actual.').setFileUploadComponent(imageUpload)
         );
