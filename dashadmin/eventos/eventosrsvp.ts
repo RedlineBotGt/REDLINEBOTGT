@@ -520,7 +520,7 @@ export async function handleEventRsvpButton(interaction: ButtonInteraction): Pro
     // En Prequaly 3, el único requisito de acceso a los cuatro botones RSVP
     // es tener el rol de inscripción T3. En el resto se mantienen las reglas
     // habituales de Titular y Reserva.
-    const normalizedEventTitle = String(eventDoc.title || '').toLowerCase().replace(/[\\s_-]+/g, '');
+    const normalizedEventTitle = String(eventDoc.title || '').toLowerCase().replace(/[\s_-]+/g, '');
     const isPrequaly3Event = normalizedEventTitle.includes('pq3') || normalizedEventTitle.includes('prequaly3');
 
     if (isPrequaly3Event) {
