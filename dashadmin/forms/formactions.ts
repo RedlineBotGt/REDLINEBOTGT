@@ -378,21 +378,19 @@ async function finalizarEnvioFormulario(
             ]]);
             console.log('✅ [Google Sheets] Inscripción T3 añadida correctamente en i3.');
 
-            // Asignar GTCUP3 únicamente si el piloto todavía no tiene ese rol.
+            // Asignar el rol de inscripción T3 por su ID, sólo si el piloto aún no lo tiene.
             try {
-                const rolGtCup3 = guild.roles.cache.find(
-                    rol => rol.name.trim().toLowerCase() === 'gtcup3'
-                );
+                const rolInscripcionT3 = guild.roles.cache.get('1577775671923707944');
                 if (!member) {
-                    console.warn('⚠️ [Roles] No se pudo obtener el miembro para asignar GTCUP3.');
-                } else if (!rolGtCup3) {
-                    console.warn('⚠️ [Roles] No se encontró el rol "GTCUP3" en el servidor.');
-                } else if (!member.roles.cache.has(rolGtCup3.id)) {
-                    await member.roles.add(rolGtCup3);
-                    console.log(`🏷️ [Roles] Rol @${rolGtCup3.name} asignado a ${interaction.user.username}.`);
+                    console.warn('⚠️ [Roles] No se pudo obtener el miembro para asignar el rol de Inscripción T3.');
+                } else if (!rolInscripcionT3) {
+                    console.warn('⚠️ [Roles] No se encontró el rol 1577775671923707944 en el servidor.');
+                } else if (!member.roles.cache.has('1577775671923707944')) {
+                    await member.roles.add(rolInscripcionT3);
+                    console.log(`🏷️ [Roles] Rol de Inscripción T3 asignado a ${interaction.user.username}.`);
                 }
             } catch (roleError) {
-                console.error('❌ Error asignando el rol @GTCUP3:', roleError);
+                console.error('❌ Error asignando el rol de Inscripción T3:', roleError);
             }
 
             // Reescribir el mismo embed con los dorsales de la pregunta 2.
