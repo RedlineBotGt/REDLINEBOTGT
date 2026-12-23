@@ -503,53 +503,6 @@ export async function handleEventRsvpButton(interaction: ButtonInteraction): Pro
     const member = interaction.member as GuildMember;
     if (!member) return true;
 
-    // Detectar roles por nombre.
-    const isTitular = member.roles.cache.some(
-        r => r.name.toLowerCase().includes('titular')
-    );
-
-    const isReserva = member.roles.cache.some(
-        r => r.name.toLowerCase().includes('reserva')
-    );
-
-    // Restricción 1: Botón Reserva.
-    if (customId === 'event_rsvp_reserve') {
-        if (isTitular) {
-            await interaction.reply({
-                content: '❌ Como **Piloto Titular**, no puedes apuntarte en la lista de reservas.',
-                flags: [MessageFlags.Ephemeral]
-            });
-            return true;
-        }
-
-        if (!isReserva) {
-            await interaction.reply({
-                content: '❌ Necesitas tener el rol de **Reserva** para poder apuntarte en esta lista.',
-                flags: [MessageFlags.Ephemeral]
-            });
-            return true;
-        }
-    }
-
-    // Restricción 2: Botón Asistiré.
-    if (customId === 'event_rsvp_yes') {
-        if (isReserva) {
-            await interaction.reply({
-                content: '❌ Como **Piloto Reserva**, no puedes confirmarte directamente en verde. Pulsa el botón 🔃 **Reserva**.',
-                flags: [MessageFlags.Ephemeral]
-            });
-            return true;
-        }
-
-        if (!isTitular) {
-            await interaction.reply({
-                content: '❌ Necesitas tener el rol de **Titular** para confirmar asistencia en verde.',
-                flags: [MessageFlags.Ephemeral]
-            });
-            return true;
-        }
-    }
-
     const col = await getEventsCollection();
     const eventDoc = await col.findOne({
         messageId,
@@ -562,6 +515,59 @@ export async function handleEventRsvpButton(interaction: ButtonInteraction): Pro
             flags: [MessageFlags.Ephemeral]
         });
         return true;
+    }
+
+    // En las dos carreras de Prequaly 3, cualquier piloto puede elegir
+    // Titular o Reserva sin necesitar los roles correspondientes.
+    // El resto de eventos conserva íntegramente la restricción habitual.
+    const isPrequaly3Event = /pre[-\s]?qualy\s*3/i.test(String(eventDoc.title || ''));
+
+    if (!isPrequaly3Event) {
+        const isTitular = member.roles.cache.some(
+            r => r.name.toLowerCase().includes('titular')
+        );
+
+        const isReserva = member.roles.cache.some(
+            r => r.name.toLowerCase().includes('reserva')
+        );
+
+        // Restricción 1: Botón Reserva.
+        if (customId === 'event_rsvp_reserve') {
+            if (isTitular) {
+                await interaction.reply({
+                    content: '❌ Como **Piloto Titular**, no puedes apuntarte en la lista de reservas.',
+                    flags: [MessageFlags.Ephemeral]
+                });
+                return true;
+            }
+
+            if (!isReserva) {
+                await interaction.reply({
+                    content: '❌ Necesitas tener el rol de **Reserva** para poder apuntarte en esta lista.',
+                    flags: [MessageFlags.Ephemeral]
+                });
+                return true;
+            }
+        }
+
+        // Restricción 2: Botón Asistiré.
+        if (customId === 'event_rsvp_yes') {
+            if (isReserva) {
+                await interaction.reply({
+                    content: '❌ Como **Piloto Reserva**, no puedes confirmarte directamente en verde. Pulsa el botón 🔃 **Reserva**.',
+                    flags: [MessageFlags.Ephemeral]
+                });
+                return true;
+            }
+
+            if (!isTitular) {
+                await interaction.reply({
+                    content: '❌ Necesitas tener el rol de **Titular** para confirmar asistencia en verde.',
+                    flags: [MessageFlags.Ephemeral]
+                });
+                return true;
+            }
+        }
     }
 
     if (!eventDoc.rsvps) {
