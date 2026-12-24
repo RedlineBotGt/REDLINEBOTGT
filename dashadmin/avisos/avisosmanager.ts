@@ -26,31 +26,44 @@ async function getAvisosCollection() {
     return avisosCollection;
 }
 
-// 1. Inicializador de los eventos de Avisos (Asegúrate de llamarlo desde tu index.ts principal con client)
+// 1. Inicializador de los eventos de Avisos
 export function setupAvisosSystem(client: Client) {
     console.log('📋 [System] Sistema de Avisos activo.');
 
-    // Evento: Usuario nuevo entra
+    // Evento: Usuario nuevo entra. Usa el mismo mensaje configurado para el canal de bienvenida.
     client.on('guildMemberAdd', async (member: GuildMember) => {
         try {
             const col = await getAvisosCollection();
-            const config = await col.findOne({ guildId: member.guild.id });
-            if (!config || !config.channelId) return;
+            const avisosConfig = await col.findOne({ guildId: member.guild.id });
+            if (!avisosConfig || !avisosConfig.channelId) return;
 
-            const channel = await member.guild.channels.fetch(config.channelId) as TextChannel;
+            const channel = await member.guild.channels.fetch(avisosConfig.channelId) as TextChannel;
             if (!channel) return;
 
-            const createdTimestamp = Math.floor(member.user.createdTimestamp / 1000);
+            // La configuración de bienvenida se guarda en la colección 'welcomes',
+            // usando la misma base de datos por defecto que welcomemanager.
+            const welcomeConfig = await clientMongo.db().collection('welcomes').findOne({
+                guildId: member.guild.id,
+                type: 'welcome'
+            });
+            if (!welcomeConfig || !welcomeConfig.text) return;
+
+            const formattedText = welcomeConfig.text
+                .replace(/{user}/g, `<@${member.id}>`)
+                .replace(/{server}/g, member.guild.name)
+                .replace(/{avatar}/g, '')
+                .replace(/{memberCount}/g, member.guild.memberCount.toString())
+                .replace(/{count}/g, member.guild.memberCount.toString());
 
             const embed = new EmbedBuilder()
                 .setColor(0x00FF00)
-                .setTitle('📥 Nuevo Piloto en el Paddock')
+                .setTitle('🏁 ¡Nuevo Piloto en la Pista!')
+                .setDescription(formattedText)
                 .setThumbnail(member.user.displayAvatarURL({ forceStatic: false }))
-                .setDescription(`• **Piloto:** <@${member.id}> (${member.user.tag})\n• **ID usuario:** ${member.id}\n• **ID canal:** ${channel.id}\n• **Cuenta creada:** <t:${createdTimestamp}:R>`)
                 .setFooter({ text: member.guild.name, iconURL: member.guild.iconURL() || undefined })
                 .setTimestamp();
 
-            await channel.send({ content: `👤 Usuario ID: ${member.id} | 📍 Canal ID: ${channel.id}`, embeds: [embed] });
+            await channel.send({ content: `<@${member.id}>`, embeds: [embed] });
         } catch (error) {
             console.error('❌ Error en avisos guildMemberAdd:', error);
         }
@@ -86,7 +99,6 @@ export function setupAvisosSystem(client: Client) {
             const oldRoles = oldMember.roles.cache;
             const newRoles = newMember.roles.cache;
 
-            // Detectar si se añadió algún rol nuevo
             const addedRoles = newRoles.filter(r => !oldRoles.has(r.id));
             if (addedRoles.size === 0) return;
 
@@ -104,9 +116,7 @@ export function setupAvisosSystem(client: Client) {
                     .toLowerCase()
                     .replace(/[^a-z0-9]/g, '');
 
-                // Los avisos de eventos ya se envían desde el sistema RSVP.
-                // Los avisos de Preinscripcion T3 se envían desde su panel dedicado.
-                // Evitamos duplicarlos en el canal global de avisos.
+                // Los avisos de eventos y preinscripción T3 se envían desde sus paneles dedicados.
                 if (
                     normalizedRoleName === 'asistente' ||
                     normalizedRoleName.includes('preinscripciont3') ||
@@ -118,7 +128,6 @@ export function setupAvisosSystem(client: Client) {
                 const origin = await getRoleOriginLabel(newMember, role.id);
                 const notice = `👤 Usuario: ${newMember.displayName}\n🏷️ Rol: ${role.name}\n📍 Canal: ${origin}`;
 
-                // Mensaje normal: el mismo texto se muestra en Discord y en la notificación móvil.
                 await channel.send({ content: notice });
             }
         } catch (error) {
