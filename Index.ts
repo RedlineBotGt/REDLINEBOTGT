@@ -25,6 +25,7 @@ import {
 } from './dashadmin/encuestas/encuestasmanager';
 
 import { setupEventWorker } from './dashadmin/eventos/eventosworker';
+import { inicializarListaPublicaInscripciones } from './dashadmin/forms/formactions';
 import { startScheduledWorker } from './dashadmin/scheduled/scheduledworker';
 
 import express from 'express';
@@ -240,6 +241,8 @@ client.once('ready', () => {
     setupPollSystem(client);
     setupEventWorker(client);
     startScheduledWorker(client);
+
+    void inicializarListaPublicaInscripciones(client);
 
     // Corrección puntual del botón REPORTE en el panel ya publicado.
     void (async () => {
