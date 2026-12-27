@@ -334,7 +334,8 @@ const PUBLIC_INSCRIPTIONS_FOOTER = "redline-public-inscriptions:" + PUBLIC_INSCR
 async function actualizarListaPublicaInscripciones(
     guild: import('discord.js').Guild,
     formulario: NonNullable<Awaited<ReturnType<typeof obtenerFormularioPorTitulo>>>,
-    currentUserId?: string
+    currentUserId?: string,
+    currentAnswer?: string
 ): Promise<void> {
     if (!guild || guild.id !== PUBLIC_INSCRIPTIONS_GUILD_ID) return;
     if (formulario.titulo.trim().toLowerCase() !== "inscripciones") return;
@@ -346,26 +347,45 @@ async function actualizarListaPublicaInscripciones(
     const canalRespuestas = await guild.channels.fetch(formulario.canalRespuestas || "");
     if (!canalRespuestas?.isTextBased() || !("messages" in canalRespuestas)) return;
 
-    const ids = new Set<string>(currentUserId ? [currentUserId] : []);
+    const respuestasPorUsuario = new Map<string, string>();
+    const primeraPregunta = formulario.preguntas?.[0]?.trim() || "";
+    const marcadorPrimeraPregunta = primeraPregunta ? `> **${primeraPregunta}**\\n` : "";
+
     const historial = await canalRespuestas.messages.fetch({ limit: 100 });
     for (const mensaje of historial.values()) {
         if (mensaje.author.id !== guild.client.user?.id) continue;
         if (!mensaje.content.includes("📥 **Nueva Respuesta de Formulario**")) continue;
         if (!mensaje.content.includes("📋 **Formulario:** *" + formulario.titulo + "*")) continue;
-        const coincidencia = mensaje.content.match(/<@!?(\d+)>/);
-        if (coincidencia?.[1]) ids.add(coincidencia[1]);
+
+        const coincidencia = mensaje.content.match(/<@!?(\\d+)>/);
+        if (!coincidencia?.[1]) continue;
+
+        let respuesta = "";
+        if (marcadorPrimeraPregunta) {
+            const inicio = mensaje.content.indexOf(marcadorPrimeraPregunta);
+            if (inicio >= 0) {
+                const desde = inicio + marcadorPrimeraPregunta.length;
+                const fin = mensaje.content.indexOf("\\n\\n", desde);
+                respuesta = mensaje.content.slice(desde, fin >= 0 ? fin : undefined).trim();
+            }
+        }
+        if (respuesta) respuestasPorUsuario.set(coincidencia[1], respuesta);
     }
 
-    const nombres: string[] = [];
-    for (const id of ids) {
-        const miembro = await guild.members.fetch(id).catch(() => null);
-        if (miembro) nombres.push(miembro.displayName);
+    if (currentUserId && currentAnswer?.trim()) {
+        respuestasPorUsuario.set(currentUserId, currentAnswer.trim());
     }
-    nombres.sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
+
+    const respuestas = Array.from(respuestasPorUsuario.values());
+    const lineas = respuestas.map((respuesta, index) =>
+        `**${index + 1}.** ${respuesta.replace(/\\n/g, " ").substring(0, 250)}`
+    );
+    let descripcion = lineas.join("\\n") || "Todavía no hay respuestas.";
+    if (descripcion.length > 4000) descripcion = descripcion.substring(0, 3990) + "\\n…";
 
     const embed = new EmbedBuilder()
         .setTitle("🏁 LISTA DE INSCRITOS")
-        .setDescription(nombres.length ? nombres.map((nombre, index) => "**" + (index + 1) + ".** " + nombre).join("\n") : "Todavía no hay inscritos.")
+        .setDescription(descripcion)
         .setFooter({ text: PUBLIC_INSCRIPTIONS_FOOTER });
 
     const canalPublico = await guild.channels.fetch(PUBLIC_INSCRIPTIONS_CHANNEL_ID);
@@ -383,7 +403,6 @@ async function actualizarListaPublicaInscripciones(
         await canalPublico.send({ embeds: [embed] });
     }
 }
-
 
 export async function inicializarListaPublicaInscripciones(client: import('discord.js').Client): Promise<void> {
     try {
@@ -432,7 +451,7 @@ async function finalizarEnvioFormulario(
 
     // Lista pública limitada al mensaje de inscripción indicado; un fallo no bloquea el envío.
     try {
-        await actualizarListaPublicaInscripciones(guild, formulario, interaction.user.id);
+        await actualizarListaPublicaInscripciones(guild, formulario, interaction.user.id, answers[0] || '');
     } catch (listError) {
         console.error('❌ Error actualizando la lista pública de Inscripciones:', listError);
     }
