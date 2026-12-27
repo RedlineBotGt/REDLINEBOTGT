@@ -332,10 +332,10 @@ const PUBLIC_INSCRIPTIONS_MESSAGE_ID = "1574730965962465344";
 const PUBLIC_INSCRIPTIONS_FOOTER = "redline-public-inscriptions:" + PUBLIC_INSCRIPTIONS_GUILD_ID + ":Inscripciones";
 
 async function actualizarListaPublicaInscripciones(
-    interaction: ModalSubmitInteraction | ButtonInteraction,
-    formulario: NonNullable<Awaited<ReturnType<typeof obtenerFormularioPorTitulo>>>
+    guild: import('discord.js').Guild,
+    formulario: NonNullable<Awaited<ReturnType<typeof obtenerFormularioPorTitulo>>>,
+    currentUserId?: string
 ): Promise<void> {
-    const guild = interaction.guild;
     if (!guild || guild.id !== PUBLIC_INSCRIPTIONS_GUILD_ID) return;
     if (formulario.titulo.trim().toLowerCase() !== "inscripciones") return;
     if (
@@ -346,7 +346,7 @@ async function actualizarListaPublicaInscripciones(
     const canalRespuestas = await guild.channels.fetch(formulario.canalRespuestas || "");
     if (!canalRespuestas?.isTextBased() || !("messages" in canalRespuestas)) return;
 
-    const ids = new Set<string>([interaction.user.id]);
+    const ids = new Set<string>(currentUserId ? [currentUserId] : []);
     const historial = await canalRespuestas.messages.fetch({ limit: 100 });
     for (const mensaje of historial.values()) {
         if (mensaje.author.id !== guild.client.user?.id) continue;
@@ -384,6 +384,22 @@ async function actualizarListaPublicaInscripciones(
     }
 }
 
+
+export async function inicializarListaPublicaInscripciones(client: import('discord.js').Client): Promise<void> {
+    try {
+        const guild = await client.guilds.fetch(PUBLIC_INSCRIPTIONS_GUILD_ID);
+        const formulario = await obtenerFormularioPorTitulo(guild.id, "Inscripciones");
+        if (!formulario) {
+            console.warn("[INSCRIPCIONES] No se encontró el formulario para inicializar la lista pública.");
+            return;
+        }
+        await actualizarListaPublicaInscripciones(guild, formulario);
+        console.log("[INSCRIPCIONES] Lista pública inicializada con las inscripciones existentes.");
+    } catch (error) {
+        console.error("[INSCRIPCIONES] No se pudo inicializar la lista pública:", error);
+    }
+}
+
 async function finalizarEnvioFormulario(
     interaction: ModalSubmitInteraction | ButtonInteraction,
     formulario: Awaited<ReturnType<typeof obtenerFormularioPorTitulo>>,
@@ -412,7 +428,7 @@ async function finalizarEnvioFormulario(
 
     // Lista pública limitada al mensaje de inscripción indicado; un fallo no bloquea el envío.
     try {
-        await actualizarListaPublicaInscripciones(interaction, formulario);
+        await actualizarListaPublicaInscripciones(guild, formulario, interaction.user.id);
     } catch (listError) {
         console.error('❌ Error actualizando la lista pública de Inscripciones:', listError);
     }
