@@ -326,6 +326,64 @@ async function actualizarEmbedDorsalesT3(
     }
 }
 
+const PUBLIC_INSCRIPTIONS_GUILD_ID = '1479938733301039216';
+const PUBLIC_INSCRIPTIONS_CHANNEL_ID = '1572244681297760368';
+const PUBLIC_INSCRIPTIONS_MESSAGE_ID = '1574730965962465344';
+const PUBLIC_INSCRIPTIONS_FOOTER = \`redline-public-inscriptions:\${PUBLIC_INSCRIPTIONS_GUILD_ID}:Inscripciones\`;
+
+async function actualizarListaPublicaInscripciones(
+    interaction: ModalSubmitInteraction | ButtonInteraction,
+    formulario: NonNullable<Awaited<ReturnType<typeof obtenerFormularioPorTitulo>>>
+): Promise<void> {
+    const guild = interaction.guild;
+    if (!guild || guild.id !== PUBLIC_INSCRIPTIONS_GUILD_ID) return;
+    if (formulario.titulo.trim().toLowerCase() !== 'inscripciones') return;
+    if (
+        formulario.canalPublicacionId !== PUBLIC_INSCRIPTIONS_CHANNEL_ID ||
+        formulario.mensajePublicacionId !== PUBLIC_INSCRIPTIONS_MESSAGE_ID
+    ) return;
+
+    const canalRespuestas = await guild.channels.fetch(formulario.canalRespuestas || '');
+    if (!canalRespuestas?.isTextBased() || !('messages' in canalRespuestas)) return;
+
+    const ids = new Set<string>([interaction.user.id]);
+    const historial = await canalRespuestas.messages.fetch({ limit: 100 });
+    for (const mensaje of historial.values()) {
+        if (mensaje.author.id !== guild.client.user?.id) continue;
+        if (!mensaje.content.includes('📥 **Nueva Respuesta de Formulario**')) continue;
+        if (!mensaje.content.includes(\`📋 **Formulario:** *\${formulario.titulo}*\`)) continue;
+        const coincidencia = mensaje.content.match(/👤 **Usuario:** <@!?(\\d+)>/);
+        if (coincidencia?.[1]) ids.add(coincidencia[1]);
+    }
+
+    const nombres: string[] = [];
+    for (const id of ids) {
+        const miembro = await guild.members.fetch(id).catch(() => null);
+        if (miembro) nombres.push(miembro.displayName);
+    }
+    nombres.sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+
+    const embed = new EmbedBuilder()
+        .setTitle('🏁 LISTA DE INSCRITOS')
+        .setDescription(nombres.length ? nombres.map((nombre, index) => \`**\${index + 1}.** \${nombre}\`).join('\\n') : 'Todavía no hay inscritos.')
+        .setFooter({ text: PUBLIC_INSCRIPTIONS_FOOTER });
+
+    const canalPublico = await guild.channels.fetch(PUBLIC_INSCRIPTIONS_CHANNEL_ID);
+    if (!canalPublico?.isTextBased() || !('messages' in canalPublico)) return;
+
+    const mensajesPublicos = await canalPublico.messages.fetch({ limit: 100 });
+    const listaExistente = mensajesPublicos.find(mensaje =>
+        mensaje.author.id === guild.client.user?.id &&
+        mensaje.embeds.some(e => e.footer?.text === PUBLIC_INSCRIPTIONS_FOOTER)
+    );
+
+    if (listaExistente) {
+        await listaExistente.edit({ embeds: [embed] });
+    } else {
+        await canalPublico.send({ embeds: [embed] });
+    }
+}
+
 async function finalizarEnvioFormulario(
     interaction: ModalSubmitInteraction | ButtonInteraction,
     formulario: Awaited<ReturnType<typeof obtenerFormularioPorTitulo>>,
@@ -351,6 +409,13 @@ async function finalizarEnvioFormulario(
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '');
 
+
+    // Lista pública limitada al mensaje de inscripción indicado; un fallo no bloquea el envío.
+    try {
+        await actualizarListaPublicaInscripciones(interaction, formulario);
+    } catch (listError) {
+        console.error('❌ Error actualizando la lista pública de Inscripciones:', listError);
+    }
 
     if (tituloNormalizado === 'inscripcion t3') {
         try {
