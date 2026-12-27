@@ -388,11 +388,15 @@ async function actualizarListaPublicaInscripciones(
 export async function inicializarListaPublicaInscripciones(client: import('discord.js').Client): Promise<void> {
     try {
         const guild = await client.guilds.fetch(PUBLIC_INSCRIPTIONS_GUILD_ID);
-        const formulario = await obtenerFormularioPorTitulo(guild.id, "Inscripciones");
+        const formularios = await obtenerFormularios(guild.id);
+        const formulario = Object.values(formularios).find(form =>
+            form.titulo.trim().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '') === "inscripciones"
+        );
         if (!formulario) {
-            console.warn("[INSCRIPCIONES] No se encontró el formulario para inicializar la lista pública.");
+            console.warn("[INSCRIPCIONES] No se encontró el formulario. Formularios disponibles:", Object.keys(formularios));
             return;
         }
+        console.log("[INSCRIPCIONES] Formulario localizado:", formulario.titulo, "| canal:", formulario.canalPublicacionId, "| mensaje:", formulario.mensajePublicacionId);
         await actualizarListaPublicaInscripciones(guild, formulario);
         console.log("[INSCRIPCIONES] Lista pública inicializada con las inscripciones existentes.");
     } catch (error) {
