@@ -352,7 +352,7 @@ async function actualizarListaPublicaInscripciones(
         if (mensaje.author.id !== guild.client.user?.id) continue;
         if (!mensaje.content.includes("📥 **Nueva Respuesta de Formulario**")) continue;
         if (!mensaje.content.includes("📋 **Formulario:** *" + formulario.titulo + "*")) continue;
-        const coincidencia = mensaje.content.match(/👤 **Usuario:** <@!?(\d+)>/);
+        const coincidencia = mensaje.content.match(/<@!?(\d+)>/);
         if (coincidencia?.[1]) ids.add(coincidencia[1]);
     }
 
