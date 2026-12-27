@@ -374,7 +374,9 @@ async function actualizarListaPublicaInscripciones(
         respuestasPorUsuario.set(currentUserId, currentAnswer.trim());
     }
 
-    const respuestas = Array.from(respuestasPorUsuario.values());
+    // RollingWheels queda excluido de la lista pública, aunque ya estuviera inscrito.
+    const respuestas = Array.from(respuestasPorUsuario.values())
+        .filter(respuesta => !respuesta.toLowerCase().replace(/\s+/g, "").includes("rollingwheels"));
     const lineas = respuestas.map((respuesta, index) =>
         `**${index + 1}.** ${respuesta.replace(/\n/g, " ").substring(0, 250)}`
     );
@@ -383,8 +385,7 @@ async function actualizarListaPublicaInscripciones(
 
     const embed = new EmbedBuilder()
         .setTitle("🏁 LISTA DE INSCRITOS")
-        .setDescription(descripcion)
-        .setFooter({ text: PUBLIC_INSCRIPTIONS_FOOTER });
+        .setDescription(descripcion);
 
     const canalPublico = await guild.channels.fetch(PUBLIC_INSCRIPTIONS_CHANNEL_ID);
     if (!canalPublico?.isTextBased() || !("messages" in canalPublico)) return;
@@ -392,7 +393,7 @@ async function actualizarListaPublicaInscripciones(
     const mensajesPublicos = await canalPublico.messages.fetch({ limit: 100 });
     const listaExistente = mensajesPublicos.find(mensaje =>
         mensaje.author.id === guild.client.user?.id &&
-        mensaje.embeds.some(e => e.footer?.text === PUBLIC_INSCRIPTIONS_FOOTER)
+        mensaje.embeds.some(e => e.title === "🏁 LISTA DE INSCRITOS")
     );
 
     if (listaExistente) {
