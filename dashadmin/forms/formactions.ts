@@ -355,7 +355,7 @@ async function actualizarListaPublicaInscripciones(
         if (!mensaje.content.includes("📥 **Nueva Respuesta de Formulario**")) continue;
         if (!mensaje.content.includes("📋 **Formulario:** *" + formulario.titulo + "*")) continue;
 
-        const coincidencia = mensaje.content.match(/<@!?(\\d+)>/);
+        const coincidencia = mensaje.content.match(/<@!?(\d+)>/);
         if (!coincidencia?.[1]) continue;
 
         let respuesta = "";
@@ -363,7 +363,7 @@ async function actualizarListaPublicaInscripciones(
             const inicio = mensaje.content.indexOf(marcadorPrimeraPregunta);
             if (inicio >= 0) {
                 const desde = inicio + marcadorPrimeraPregunta.length;
-                const fin = mensaje.content.indexOf("\\n\\n", desde);
+                const fin = mensaje.content.indexOf("\n\n", desde);
                 respuesta = mensaje.content.slice(desde, fin >= 0 ? fin : undefined).trim();
             }
         }
@@ -376,10 +376,10 @@ async function actualizarListaPublicaInscripciones(
 
     const respuestas = Array.from(respuestasPorUsuario.values());
     const lineas = respuestas.map((respuesta, index) =>
-        `**${index + 1}.** ${respuesta.replace(/\\n/g, " ").substring(0, 250)}`
+        `**${index + 1}.** ${respuesta.replace(/\n/g, " ").substring(0, 250)}`
     );
-    let descripcion = lineas.join("\\n") || "Todavía no hay respuestas.";
-    if (descripcion.length > 4000) descripcion = descripcion.substring(0, 3990) + "\\n…";
+    let descripcion = lineas.join("\n") || "Todavía no hay respuestas.";
+    if (descripcion.length > 4000) descripcion = descripcion.substring(0, 3990) + "\n…";
 
     const embed = new EmbedBuilder()
         .setTitle("🏁 LISTA DE INSCRITOS")
