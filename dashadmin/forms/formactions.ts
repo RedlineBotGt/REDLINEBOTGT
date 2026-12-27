@@ -339,17 +339,15 @@ async function actualizarListaPublicaInscripciones(
 ): Promise<void> {
     if (!guild || guild.id !== PUBLIC_INSCRIPTIONS_GUILD_ID) return;
     if (formulario.titulo.trim().toLowerCase() !== "inscripciones") return;
-    if (
-        formulario.canalPublicacionId !== PUBLIC_INSCRIPTIONS_CHANNEL_ID ||
-        formulario.mensajePublicacionId !== PUBLIC_INSCRIPTIONS_MESSAGE_ID
-    ) return;
+    // El botón ya estaba publicado antes de añadir estos metadatos a MongoDB.
+    // Para este formulario concreto, los IDs fijados arriba son la referencia válida.
 
     const canalRespuestas = await guild.channels.fetch(formulario.canalRespuestas || "");
     if (!canalRespuestas?.isTextBased() || !("messages" in canalRespuestas)) return;
 
     const respuestasPorUsuario = new Map<string, string>();
     const primeraPregunta = formulario.preguntas?.[0]?.trim() || "";
-    const marcadorPrimeraPregunta = primeraPregunta ? `> **${primeraPregunta}**\\n` : "";
+    const marcadorPrimeraPregunta = primeraPregunta ? `> **${primeraPregunta}**\n` : "";
 
     const historial = await canalRespuestas.messages.fetch({ limit: 100 });
     for (const mensaje of historial.values()) {
