@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, ChatInputCommandInteraction, AllowedMentionsTypes } from 'discord.js';
+import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
 
 export const data = new SlashCommandBuilder()
     .setName('trans')
@@ -67,19 +67,54 @@ async function obtenerTraduccion(texto: string, idiomaDestino: string) {
     // Consultas secuenciales para evitar saturar el servicio gratuito.
     for (const fragmento of fragmentos) {
         const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(fragmento)}&langpair=autodetect|${idiomaDestino}`;
-        const res = await fetch(url);
+        let data: {
+            responseData?: { translatedText?: string; detectedLanguage?: string };
+            responseStatus?: number;
+            responseDetails?: string;
+        } | undefined;
+        let ultimoError: unknown;
 
-        if (!res.ok) {
-            throw new Error(`HTTP Error: ${res.status}`);
+        // MyMemory aplica límites al servicio gratuito. Reintentar los errores
+        // temporales evita que un único 429 o 503 cancele toda la traducción.
+        for (let intento = 0; intento < 4; intento++) {
+            try {
+                const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+
+                if (res.status === 429 || res.status >= 500) {
+                    const retryAfter = Number(res.headers.get('retry-after'));
+                    const espera = Number.isFinite(retryAfter) && retryAfter > 0
+                        ? Math.min(retryAfter * 1000, 15000)
+                        : Math.min(2000 * (2 ** intento), 15000);
+
+                    if (intento === 3) {
+                        throw new Error(`MyMemory sigue limitado (HTTP ${res.status}).`);
+                    }
+
+                    await new Promise(resolve => setTimeout(resolve, espera));
+                    continue;
+                }
+
+                if (!res.ok) {
+                    throw new Error(`HTTP Error: ${res.status}`);
+                }
+
+                data = await res.json() as typeof data;
+                if (data?.responseStatus && data.responseStatus !== 200) {
+                    throw new Error(data.responseDetails || 'El servicio de traducción rechazó la petición.');
+                }
+
+                break;
+            } catch (error) {
+                ultimoError = error;
+                if (intento === 3 || (error instanceof Error && error.message.startsWith('HTTP Error:'))) {
+                    throw error;
+                }
+                await new Promise(resolve => setTimeout(resolve, Math.min(1500 * (2 ** intento), 10000)));
+            }
         }
 
-        const data = await res.json() as {
-            responseData?: { translatedText?: string; detectedLanguage?: string };
-            matches?: Array<{ created_by?: string }>;
-        };
-
-        if (!data.responseData?.translatedText) {
-            throw new Error('No se pudo obtener la traducción.');
+        if (!data?.responseData?.translatedText) {
+            throw ultimoError instanceof Error ? ultimoError : new Error('No se pudo obtener la traducción.');
         }
 
         traducciones.push(data.responseData.translatedText);
@@ -125,7 +160,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
         await interaction.editReply({
             content: mensajes[0],
             allowedMentions: {
-                parse: [AllowedMentionsTypes.User, AllowedMentionsTypes.Role, AllowedMentionsTypes.Everyone]
+                parse: []
             }
         });
 
