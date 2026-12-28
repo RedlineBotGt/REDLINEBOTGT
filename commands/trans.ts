@@ -137,6 +137,7 @@ async function obtenerTraduccion(texto: string, idiomaDestino: string) {
 export async function execute(interaction: ChatInputCommandInteraction) {
     try {
         await interaction.deferReply({
+            ephemeral: true,
             allowedMentions: { parse: [] }
         });
 
@@ -157,21 +158,16 @@ export async function execute(interaction: ChatInputCommandInteraction) {
         const mensajeFinal = `${banderaOrigen} **Original:** ${textoOriginal}\n${banderaDestino} **Traducción:** ${textoTraducido}`;
         const mensajes = dividirMensajeDiscord(mensajeFinal);
 
-        await interaction.editReply({
-            content: mensajes[0],
-            allowedMentions: {
-                parse: []
-            }
-        });
-
-        for (const mensaje of mensajes.slice(1)) {
+        // La respuesta diferida es efímera para que cualquier error sea privado.
+        // Si todo va bien, publicamos la traducción y retiramos el aviso efímero.
+        for (const mensaje of mensajes) {
             await interaction.followUp({
                 content: mensaje,
-                allowedMentions: {
-                    parse: [AllowedMentionsTypes.User, AllowedMentionsTypes.Role, AllowedMentionsTypes.Everyone]
-                }
+                allowedMentions: { parse: [] }
             });
         }
+
+        await interaction.deleteReply();
     } catch (error) {
         console.error('❌ Error al traducir el texto:', error);
         if (interaction.deferred || interaction.replied) {
