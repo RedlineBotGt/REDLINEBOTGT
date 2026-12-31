@@ -36,7 +36,8 @@ const globalCommands = [
     transCommand,
     titularesCommand,
     reservasCommand,
-    eloCommand
+    eloCommand,
+    pqEspecialCommand
 ].map(command => {
     if (!command || typeof command.toJSON !== 'function') {
         throw new Error(
