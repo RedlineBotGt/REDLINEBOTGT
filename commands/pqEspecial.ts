@@ -306,6 +306,15 @@ export async function handlePQEspecialInteraction(interaction: Interaction, clie
         }
         if (interaction.customId === 'pqsp:yes') ev.participants = participants;
         await saveAndRefresh(client, ev);
+        if (interaction.customId === 'pqsp:yes') {
+            const noticeChannel = await client.channels.fetch(ev.noticeChannelId).catch(() => null);
+            if (noticeChannel?.isTextBased() && 'send' in noticeChannel) {
+                await noticeChannel.send({
+                    content: `✅ <@${interaction.user.id}> ha confirmado su asistencia al evento.`,
+                    allowedMentions: { users: [interaction.user.id], roles: [], parse: [] }
+                }).catch(error => console.error('[PQ ESPECIAL] No se pudo avisar de la inscripción:', error));
+            }
+        }
         await interaction.reply({ content: interaction.customId === 'pqsp:yes' ? '✅ Inscripción confirmada.' : '✅ Has cancelado tu participación.', flags: [MessageFlags.Ephemeral] });
         return true;
     }
@@ -414,8 +423,12 @@ export async function handlePQEspecialInteraction(interaction: Interaction, clie
             await interaction.reply({ content: '❌ No se encontró el canal de publicación. No se han guardado los cambios.', flags: [MessageFlags.Ephemeral] });
             return true;
         }
-        if (oldMessage) await oldMessage.delete().catch(() => {});
-        ev.messageId = null;
+        // Si el canal no cambia, se edita el mismo mensaje. Solo se crea uno nuevo
+        // cuando el administrador ha elegido otro canal de publicación.
+        if (publishId !== ev.publishChannelId) {
+            if (oldMessage) await oldMessage.delete().catch(() => {});
+            ev.messageId = null;
+        }
         await saveAndRefresh(client, ev);
         await interaction.reply({ content: '✅ Evento actualizado. El recordatorio de 30 minutos se ha recalculado.', flags: [MessageFlags.Ephemeral] });
         return true;
