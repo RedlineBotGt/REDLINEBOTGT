@@ -252,13 +252,15 @@ async function showAdminPanel(interaction: any, ev: any): Promise<void> {
         new ButtonBuilder().setCustomId('pqsp:admin:edit').setLabel('Editar evento completo').setStyle(ButtonStyle.Primary),
         new ButtonBuilder().setCustomId('pqsp:admin:photo').setLabel('Cambiar foto').setStyle(ButtonStyle.Secondary)
     );
+    const row3 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder().setCustomId('pqsp:admin:cancel').setLabel('Cancelar evento').setEmoji('🛑').setStyle(ButtonStyle.Danger)
+    );
     await interaction.reply({
-        content: `**Gestión del evento especial**\nParticipantes: **${ev.participants.length}/${MAX}**\nInicio: **${formatDate(new Date(ev.startAt))}**\n\nElige una acción:`,
-        components: [row1, row2],
+        content: `**Gestión del evento**\nParticipantes: **${ev.participants.length}/${MAX}**\nInicio: **${formatDate(new Date(ev.startAt))}**\n\nElige una acción:`,
+        components: [row1, row2, row3],
         flags: [MessageFlags.Ephemeral]
     });
 }
-
 export async function handlePQEspecialInteraction(interaction: Interaction, client: Client): Promise<boolean> {
     if (!interaction.isButton() && !interaction.isUserSelectMenu() && !interaction.isModalSubmit()) return false;
     if (!interaction.customId.startsWith('pqsp:')) return false;
