@@ -262,6 +262,10 @@ export async function handlePQEspecialInteraction(interaction: Interaction, clie
         await interaction.reply({ content: 'El evento especial ya no está activo.', flags: [MessageFlags.Ephemeral] });
         return true;
     }
+    if (ev.closed) {
+        await interaction.reply({ content: '🔒 El evento especial ya ha finalizado.', flags: [MessageFlags.Ephemeral] });
+        return true;
+    }
     if (interaction.customId === 'pqsp:yes' || interaction.customId === 'pqsp:no') {
         if (!member?.roles.cache.has(ROLE_GATE)) {
             await interaction.reply({ content: `❌ Necesitas el rol <@&${ROLE_GATE}> para participar.`, flags: [MessageFlags.Ephemeral] });
