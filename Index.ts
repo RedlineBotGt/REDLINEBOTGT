@@ -102,6 +102,7 @@ import * as eloCommand from './commands/elo';
 import * as dashSheetsCommand from './dashsheet/dashsheet';
 import * as clasificacionCommand from './commands/clasificacion';
 import * as dashAdminCommand from './dashadmin/dashadmin';
+import * as pqEspecialCommand from './commands/pqEspecial';
 
 // =====================================================
 // CONEXIÓN CENTRALIZADA A MONGODB
