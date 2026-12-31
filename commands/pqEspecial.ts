@@ -54,6 +54,15 @@ function formatDate(date: Date): string {
     }).format(date);
 }
 
+function getMentionPayload(text: string): { content: string; allowedMentions: { users: string[]; roles: string[] } } {
+    // Discord no procesa menciones dentro de embeds: las enviamos también en el contenido del mensaje.
+    const tokens = [...String(text || '').matchAll(/<@!?([0-9]{17,20})>|<@&([0-9]{17,20})>/g)];
+    const users = [...new Set(tokens.map(m => m[1]).filter(Boolean))] as string[];
+    const roles = [...new Set(tokens.map(m => m[2]).filter(Boolean))] as string[];
+    const content = [...users.map(id => `<@${id}>`), ...roles.map(id => `<@&${id}>`)].join(' ');
+    return { content, allowedMentions: { users, roles } };
+}
+
 function buildEmbed(ev: any): EmbedBuilder {
     const embed = new EmbedBuilder()
         .setColor(0x00A86B)
@@ -95,11 +104,11 @@ async function saveAndRefresh(client: Client, ev: any): Promise<void> {
     if (!channel?.isTextBased() || !('messages' in channel)) return;
     let message = ev.messageId ? await channel.messages.fetch(ev.messageId).catch(() => null) : null;
     if (!message) {
-        message = await channel.send({ embeds: [buildEmbed(ev)], components: buildRows(ev, ev.closed), allowedMentions: { parse: [] } });
+        const mentions = getMentionPayload(ev.text);\n        message = await channel.send({ content: mentions.content || undefined, embeds: [buildEmbed(ev)], components: buildRows(ev, ev.closed), allowedMentions: mentions.allowedMentions });
         ev.messageId = message.id;
         await col.updateOne({ _id: ev._id }, { $set: { messageId: message.id } });
     } else {
-        await message.edit({ embeds: [buildEmbed(ev)], components: buildRows(ev, ev.closed), allowedMentions: { parse: [] } });
+        const mentions = getMentionPayload(ev.text);\n        await message.edit({ content: mentions.content || null, embeds: [buildEmbed(ev)], components: buildRows(ev, ev.closed), allowedMentions: mentions.allowedMentions });
     }
 }
 
@@ -197,7 +206,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
         return;
     }
     const existing = await currentEvent(interaction.guildId!);
-    if (existing) {
+    if (existing && !existing.closed) {
         await interaction.reply({ content: '⚠️ Ya existe un evento especial activo. Usa Gestión admin para editarlo.', flags: [MessageFlags.Ephemeral] });
         return;
     }
@@ -303,7 +312,7 @@ export async function handlePQEspecialInteraction(interaction: Interaction, clie
         await showAdminPanel(interaction, ev);
         return true;
     }
-    if (interaction.customId === 'pqsp:admin:add' || interaction.customId === 'pqsp:admin:remove') {
+    if (interaction.customId === 'pqsp:admin:cancel') {\n        await closeEvent(client, ev);\n        await interaction.reply({ content: '🔒 Evento cancelado. Se han desactivado los botones y retirado el rol temporal a los participantes.', flags: [MessageFlags.Ephemeral] });\n        return true;\n    }\n    if (interaction.customId === 'pqsp:admin:add' || interaction.customId === 'pqsp:admin:remove') {
         const menu = new UserSelectMenuBuilder()
             .setCustomId(interaction.customId === 'pqsp:admin:add' ? 'pqsp:select:add' : 'pqsp:select:remove')
             .setPlaceholder('Selecciona uno o varios participantes')
