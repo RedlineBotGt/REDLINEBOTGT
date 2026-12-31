@@ -425,7 +425,7 @@ export async function handlePQEspecialInteraction(interaction: Interaction, clie
         }
         // Si el canal no cambia, se edita el mismo mensaje. Solo se crea uno nuevo
         // cuando el administrador ha elegido otro canal de publicación.
-        if (publishId !== ev.publishChannelId) {
+        if (publishId !== oldChannel?.id) {
             if (oldMessage) await oldMessage.delete().catch(() => {});
             ev.messageId = null;
         }
