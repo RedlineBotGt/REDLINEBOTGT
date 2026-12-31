@@ -194,7 +194,8 @@ const commandsList = [
     eloCommand,
     dashSheetsCommand,
     clasificacionCommand,
-    dashAdminCommand
+    dashAdminCommand,
+    pqEspecialCommand
 ];
 
 for (const cmd of commandsList) {
