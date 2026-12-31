@@ -27,8 +27,7 @@ export const data = new SlashCommandBuilder()
 
 function isAdmin(member: GuildMember | null): boolean {
     if (!member) return false;
-    return member.permissions.has('Administrator') ||
-        member.roles.cache.some(r => ADMIN_ROLES.includes(r.name.toLowerCase()));
+    return member.roles.cache.some(r => ADMIN_ROLES.includes(r.name.toLowerCase()));
 }
 
 function madridDate(date: string, time: string): Date | null {
