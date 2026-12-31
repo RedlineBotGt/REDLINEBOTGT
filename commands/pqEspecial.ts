@@ -66,7 +66,7 @@ function getMentionPayload(text: string): { content: string; allowedMentions: { 
 function buildEmbed(ev: any): EmbedBuilder {
     const embed = new EmbedBuilder()
         .setColor(0x00A86B)
-        .setTitle('🏁 EVENTO ESPECIAL')
+        .setTitle('🏁 EVENTO')
         .setDescription(String(ev.text || '').slice(0, 4096))
         .addFields(
             { name: '📅 Inicio', value: formatDate(new Date(ev.startAt)), inline: false },
