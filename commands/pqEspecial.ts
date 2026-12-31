@@ -2,7 +2,7 @@ import {
     SlashCommandBuilder, ChatInputCommandInteraction, Client, GuildMember,
     TextChannel, ChannelType, Attachment, EmbedBuilder, ActionRowBuilder,
     ButtonBuilder, ButtonStyle, UserSelectMenuBuilder, ModalBuilder,
-    TextInputBuilder, TextInputStyle, MessageFlags, Interaction
+    TextInputBuilder, TextInputStyle, MessageFlags, Interaction, FileUploadBuilder, LabelBuilder
 } from 'discord.js';
 import { getEventsCollection } from '../dashadmin/eventos/eventosstorage';
 
@@ -81,7 +81,7 @@ function buildRows(ev: any, disabled = false) {
 
 async function currentEvent(guildId: string): Promise<any> {
     const col = await getEventsCollection();
-    return col.findOne({ kind: KIND, guildId, closed: { $ne: true } }, { sort: { createdAt: -1 } });
+    return col.findOne({ kind: KIND, guildId }, { sort: { createdAt: -1 } });
 }
 
 async function saveAndRefresh(client: Client, ev: any): Promise<void> {
@@ -239,7 +239,8 @@ async function showAdminPanel(interaction: any, ev: any): Promise<void> {
         new ButtonBuilder().setCustomId('pqsp:admin:remove').setLabel('Quitar participantes').setStyle(ButtonStyle.Danger)
     );
     const row2 = new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder().setCustomId('pqsp:admin:edit').setLabel('Editar evento completo').setStyle(ButtonStyle.Primary)
+        new ButtonBuilder().setCustomId('pqsp:admin:edit').setLabel('Editar evento completo').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('pqsp:admin:photo').setLabel('Cambiar foto').setStyle(ButtonStyle.Secondary)
     );
     await interaction.reply({
         content: `**Gestión del evento especial**\nParticipantes: **${ev.participants.length}/${MAX}**\nInicio: **${formatDate(new Date(ev.startAt))}**\n\nElige una acción:`,
@@ -326,6 +327,35 @@ export async function handlePQEspecialInteraction(interaction: Interaction, clie
         ev.participants = ids;
         await saveAndRefresh(client, ev);
         await interaction.update({ content: `✅ Gestión aplicada. Participantes: **${ids.length}/${MAX}**. Cambios: **${changed}**.`, components: [] });
+        return true;
+    }
+    if (interaction.customId === 'pqsp:admin:photo') {
+        const modal = new ModalBuilder().setCustomId('pqsp:photo:modal').setTitle('Cambiar foto del evento');
+        const upload = new FileUploadBuilder().setCustomId('photo').setMinValues(0).setMaxValues(1).setRequired(false);
+        const url = new TextInputBuilder().setCustomId('photo_url').setLabel('URL de imagen o escribe QUITAR').setStyle(TextInputStyle.Short).setRequired(false);
+        modal.addLabelComponents(
+            new LabelBuilder().setLabel('Foto desde tu galería (opcional)').setFileUploadComponent(upload),
+            new LabelBuilder().setLabel('O pega una URL para la imagen').setTextInputComponent(url)
+        );
+        await interaction.showModal(modal);
+        return true;
+    }
+    if (interaction.customId === 'pqsp:photo:modal') {
+        const file = interaction.fields.getUploadedFiles('photo', false)?.first();
+        const url = interaction.fields.getTextInputValue('photo_url').trim();
+        if (file && !(file.contentType || '').startsWith('image/')) {
+            await interaction.reply({ content: '❌ El archivo debe ser una imagen.', flags: [MessageFlags.Ephemeral] });
+            return true;
+        }
+        if (file) ev.image = file.url;
+        else if (url.toLowerCase() === 'quitar') ev.image = null;
+        else if (url) ev.image = url;
+        else {
+            await interaction.reply({ content: 'No has seleccionado una foto ni indicado una URL.', flags: [MessageFlags.Ephemeral] });
+            return true;
+        }
+        await saveAndRefresh(client, ev);
+        await interaction.reply({ content: '✅ Foto del evento actualizada.', flags: [MessageFlags.Ephemeral] });
         return true;
     }
     if (interaction.customId === 'pqsp:admin:edit') {
