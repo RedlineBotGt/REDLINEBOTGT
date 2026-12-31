@@ -354,7 +354,7 @@ export async function handlePQEspecialInteraction(interaction: Interaction, clie
     if (interaction.customId === 'pqsp:admin:photo') {
         const modal = new ModalBuilder().setCustomId('pqsp:photo:modal').setTitle('Cambiar foto del evento');
         const upload = new FileUploadBuilder().setCustomId('photo').setMinValues(0).setMaxValues(1).setRequired(false);
-        const url = new TextInputBuilder().setCustomId('photo_url').setLabel('URL de imagen o escribe QUITAR').setStyle(TextInputStyle.Short).setRequired(false);
+        const url = new TextInputBuilder().setCustomId('photo_url').setStyle(TextInputStyle.Short).setRequired(false).setPlaceholder('Pega una URL o escribe QUITAR');
         modal.addLabelComponents(
             new LabelBuilder().setLabel('Foto desde tu galería (opcional)').setFileUploadComponent(upload),
             new LabelBuilder().setLabel('O pega una URL para la imagen').setTextInputComponent(url)
