@@ -63,16 +63,11 @@ function getMentionPayload(_text: string): { content: string; allowedMentions: {
     };
 }
 
-function cleanEmbedText(text: string): string {
-    // Evita que otras menciones del texto aparezcan como menciones dentro del embed.
-    return String(text || '').replace(/<@!?[0-9]{17,20}>|<@&[0-9]{17,20}>/g, '').trim();
-}
-
 function buildEmbed(ev: any): EmbedBuilder {
     const embed = new EmbedBuilder()
         .setColor(0x00A86B)
         .setTitle('🏁 EVENTO')
-        .setDescription(cleanEmbedText(ev.text).slice(0, 4096))
+        .setDescription(String(ev.text || '').slice(0, 4096))
         .addFields(
             { name: '📅 Inicio', value: formatDate(new Date(ev.startAt)), inline: false },
             { name: '👥 Participantes', value: `${(ev.participants || []).length}/${MAX}`, inline: true },
