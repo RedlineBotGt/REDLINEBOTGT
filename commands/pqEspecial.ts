@@ -314,7 +314,12 @@ export async function handlePQEspecialInteraction(interaction: Interaction, clie
         await showAdminPanel(interaction, ev);
         return true;
     }
-    if (interaction.customId === 'pqsp:admin:cancel') {\n        await closeEvent(client, ev);\n        await interaction.reply({ content: '🔒 Evento cancelado. Se han desactivado los botones y retirado el rol temporal a los participantes.', flags: [MessageFlags.Ephemeral] });\n        return true;\n    }\n    if (interaction.customId === 'pqsp:admin:add' || interaction.customId === 'pqsp:admin:remove') {
+    if (interaction.customId === 'pqsp:admin:cancel') {
+        await closeEvent(client, ev);
+        await interaction.reply({ content: '🔒 Evento cancelado. Se han desactivado los botones y retirado el rol temporal a los participantes.', flags: [MessageFlags.Ephemeral] });
+        return true;
+    }
+    if (interaction.customId === 'pqsp:admin:add' || interaction.customId === 'pqsp:admin:remove') {
         const menu = new UserSelectMenuBuilder()
             .setCustomId(interaction.customId === 'pqsp:admin:add' ? 'pqsp:select:add' : 'pqsp:select:remove')
             .setPlaceholder('Selecciona uno o varios participantes')
