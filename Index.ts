@@ -243,6 +243,7 @@ client.once('ready', () => {
     setupPollSystem(client);
     setupEventWorker(client);
     startScheduledWorker(client);
+    pqEspecialCommand.startPQEspecialWorker(client);
 
     void inicializarListaPublicaInscripciones(client);
 
