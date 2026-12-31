@@ -104,11 +104,13 @@ async function saveAndRefresh(client: Client, ev: any): Promise<void> {
     if (!channel?.isTextBased() || !('messages' in channel)) return;
     let message = ev.messageId ? await channel.messages.fetch(ev.messageId).catch(() => null) : null;
     if (!message) {
-        const mentions = getMentionPayload(ev.text);\n        message = await channel.send({ content: mentions.content || undefined, embeds: [buildEmbed(ev)], components: buildRows(ev, ev.closed), allowedMentions: mentions.allowedMentions });
+        const mentions = getMentionPayload(ev.text);
+        message = await channel.send({ content: mentions.content || undefined, embeds: [buildEmbed(ev)], components: buildRows(ev, ev.closed), allowedMentions: mentions.allowedMentions });
         ev.messageId = message.id;
         await col.updateOne({ _id: ev._id }, { $set: { messageId: message.id } });
     } else {
-        const mentions = getMentionPayload(ev.text);\n        await message.edit({ content: mentions.content || null, embeds: [buildEmbed(ev)], components: buildRows(ev, ev.closed), allowedMentions: mentions.allowedMentions });
+        const mentions = getMentionPayload(ev.text);
+        await message.edit({ content: mentions.content || null, embeds: [buildEmbed(ev)], components: buildRows(ev, ev.closed), allowedMentions: mentions.allowedMentions });
     }
 }
 
