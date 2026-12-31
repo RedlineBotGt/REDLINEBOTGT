@@ -7,8 +7,6 @@ import {
     ActionRowBuilder,
     ButtonBuilder,
     ButtonStyle,
-    REST,
-    Routes,
 } from 'discord.js';
 
 import {
@@ -247,24 +245,6 @@ client.once('ready', () => {
     startScheduledWorker(client);
     pqEspecialCommand.startPQEspecialWorker(client);
 
-    // Registra /pq sin sobrescribir ni borrar el resto de comandos globales.
-    void (async () => {
-        try {
-            const token = process.env.DISCORD_TOKEN;
-            const clientId = process.env.CLIENT_ID;
-            if (!token || !clientId) {
-                console.warn('[PQ ESPECIAL] Faltan DISCORD_TOKEN o CLIENT_ID; /pq no se pudo registrar automáticamente.');
-                return;
-            }
-            const rest = new REST({ version: '10' }).setToken(token);
-            await rest.post(Routes.applicationCommands(clientId), {
-                body: pqEspecialCommand.data.toJSON()
-            });
-            console.log('✅ [PQ ESPECIAL] Comando /pq registrado/actualizado.');
-        } catch (error) {
-            console.error('❌ [PQ ESPECIAL] No se pudo registrar /pq:', error);
-        }
-    })();
 
     void inicializarListaPublicaInscripciones(client);
 
