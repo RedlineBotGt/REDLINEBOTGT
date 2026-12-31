@@ -70,7 +70,7 @@ function buildEmbed(ev: any): EmbedBuilder {
         .setDescription(String(ev.text || '').slice(0, 4096))
         .addFields(
             { name: '📅 Inicio', value: formatDate(new Date(ev.startAt)), inline: false },
-            { name: '👥 Participantes', value: `${(ev.participants || []).length}/${MAX}`, inline: true },
+            { name: '👥 Participantes', value: `${(ev.participants || []).length}/${MAX}\n${(ev.participants || []).length ? ev.participants.map((id: string) => `<@${id}>`).join('\n') : 'Aún no hay participantes'}`, inline: false },
             { name: '🔒 Acceso', value: `Requiere <@&${ROLE_GATE}>`, inline: true }
         )
         .setFooter({ text: ev.closed ? 'Evento cancelado' : 'Inscripciones abiertas' });
