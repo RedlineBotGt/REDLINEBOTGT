@@ -7,6 +7,7 @@ import { handleDadoModalSubmit } from './commands/dado';
 import { handleAvisosInteractions } from './dashadmin/avisos/interactionavisos';
 import { handlePQ2Interactions } from './dashsheet/PQ2/interactionPQ2';
 import { handleEloSelectMenu, handleEloPublishButton } from './commands/elo';
+import { handlePQEspecialInteraction } from './commands/pqEspecial';
 
 export async function handleGlobalInteraction(
     interaction: Interaction,
