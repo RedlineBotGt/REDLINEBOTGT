@@ -21,9 +21,9 @@ export const data = new SlashCommandBuilder()
     .addChannelOption(o => o.setName('publicacion').setDescription('Canal donde se publicará el evento').addChannelTypes(ChannelType.GuildText).setRequired(true))
     .addChannelOption(o => o.setName('avisos').setDescription('Canal donde se enviarán los avisos').addChannelTypes(ChannelType.GuildText).setRequired(true))
     .addStringOption(o => o.setName('texto').setDescription('Texto completo del evento').setMaxLength(4000).setRequired(true))
-    .addAttachmentOption(o => o.setName('foto').setDescription('Foto desde tu galería').setRequired(false))
     .addStringOption(o => o.setName('dia').setDescription('Fecha de inicio (AAAA-MM-DD)').setRequired(true))
-    .addStringOption(o => o.setName('hora').setDescription('Hora de inicio en España (HH:MM)').setRequired(true));
+    .addStringOption(o => o.setName('hora').setDescription('Hora de inicio en España (HH:MM)').setRequired(true))
+    .addAttachmentOption(o => o.setName('foto').setDescription('Foto desde tu galería').setRequired(false));
 
 function isAdmin(member: GuildMember | null): boolean {
     if (!member) return false;
