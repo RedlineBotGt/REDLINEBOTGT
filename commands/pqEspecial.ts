@@ -191,7 +191,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
         await interaction.reply({ content: 'Este comando solo funciona dentro de un servidor.', flags: [MessageFlags.Ephemeral] });
         return;
     }
-    const member = interaction.member as GuildMember;
+    const member = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
     if (!isAdmin(member)) {
         await interaction.reply({ content: '❌ Solo @admin o @staff pueden crear este evento.', flags: [MessageFlags.Ephemeral] });
         return;
