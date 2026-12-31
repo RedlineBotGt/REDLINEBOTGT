@@ -10,6 +10,7 @@ const KIND = 'pq_especial_unico';
 const ROLE_GATE = '1577775671923707944';
 const ROLE_KEEP = '1588003745315168276';
 const ROLE_TEMP = '1555232579467218984';
+const ROLE_MENTION = '1477811279270772848';
 const MAX = 30;
 const ADMIN_ROLES = ['admin', 'staff'];
 let workerStarted = false;
@@ -54,20 +55,24 @@ function formatDate(date: Date): string {
     }).format(date);
 }
 
-function getMentionPayload(text: string): { content: string; allowedMentions: { users: string[]; roles: string[] } } {
-    // Discord no procesa menciones dentro de embeds: las enviamos también en el contenido del mensaje.
-    const tokens = [...String(text || '').matchAll(/<@!?([0-9]{17,20})>|<@&([0-9]{17,20})>/g)];
-    const users = [...new Set(tokens.map(m => m[1]).filter(Boolean))] as string[];
-    const roles = [...new Set(tokens.map(m => m[2]).filter(Boolean))] as string[];
-    const content = [...users.map(id => `<@${id}>`), ...roles.map(id => `<@&${id}>`)].join(' ');
-    return { content, allowedMentions: { users, roles } };
+function getMentionPayload(_text: string): { content: string; allowedMentions: { users: string[]; roles: string[] } } {
+    // Únicamente se notifica al rol @miembro; ninguna mención escrita en el texto genera avisos.
+    return {
+        content: `<@&${ROLE_MENTION}>`,
+        allowedMentions: { users: [], roles: [ROLE_MENTION] }
+    };
+}
+
+function cleanEmbedText(text: string): string {
+    // Evita que otras menciones del texto aparezcan como menciones dentro del embed.
+    return String(text || '').replace(/<@!?[0-9]{17,20}>|<@&[0-9]{17,20}>/g, '').trim();
 }
 
 function buildEmbed(ev: any): EmbedBuilder {
     const embed = new EmbedBuilder()
         .setColor(0x00A86B)
         .setTitle('🏁 EVENTO')
-        .setDescription(String(ev.text || '').slice(0, 4096))
+        .setDescription(cleanEmbedText(ev.text).slice(0, 4096))
         .addFields(
             { name: '📅 Inicio', value: formatDate(new Date(ev.startAt)), inline: false },
             { name: '👥 Participantes', value: `${(ev.participants || []).length}/${MAX}`, inline: true },
@@ -237,7 +242,8 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     };
     const result = await col.insertOne(ev);
     ev._id = result.insertedId;
-    const msg = await publish.send({ embeds: [buildEmbed(ev)], components: buildRows(ev), allowedMentions: { parse: [] } });
+    const mentions = getMentionPayload(ev.text);
+    const msg = await publish.send({ content: mentions.content, embeds: [buildEmbed(ev)], components: buildRows(ev), allowedMentions: mentions.allowedMentions });
     ev.messageId = msg.id;
     await col.updateOne({ _id: ev._id }, { $set: { messageId: msg.id } });
     await interaction.editReply({ content: `✅ Evento especial publicado en <#${publish.id}>. Inicio: **${formatDate(startAt)}**. Capacidad: **30 participantes**.` });
