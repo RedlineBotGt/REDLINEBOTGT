@@ -40,6 +40,10 @@ export async function handleGlobalInteraction(
             return;
         }
 
+        // Evento especial /pq: botones, selectores y modal propios.
+        const handledPQEspecial = await handlePQEspecialInteraction(interaction, client);
+        if (handledPQEspecial) return;
+
         // Selector del comando /elo
         if (interaction.isStringSelectMenu() && interaction.customId === 'elo_select_jornada') {
             await handleEloSelectMenu(interaction);
